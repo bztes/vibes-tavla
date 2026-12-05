@@ -1,63 +1,73 @@
 # Contributing
 
-## How it fits together
+## Architecture
 
-```
-browser ──▶ pages + remote functions (src/lib/remote) ──▶ src/lib/server/integrations ──▶ Immich, Subsonic,
-   │                                                              │                       Vibes Materia,
-   └──▶ /media/[integration]/… (songs, covers, photos) ───────────┘                       weather API
-                                                                  │
-                                         SQLite (app.db): users, settings, integrations (config + state)
-```
-
-Everything runs in one SvelteKit (adapter-node) process. The browser never talks to the services directly: remote functions and the `/media` proxy add the credentials on the server. Each integration keeps its data in the `state` JSON of its row in `integration`, not in tables of its own, so the schema stays the same whatever integration types there are.
+One SvelteKit (adapter-node) process with a SQLite database (`app.db`). The browser never talks to the services: remote functions and the `/media` proxy add the credentials on the server. An integration keeps its data in the `state` JSON of its row, not in tables of its own.
 
 ## Development
 
-Requires Node.js 24+ and pnpm (via corepack).
+Node.js 24+ and pnpm (via corepack):
 
 ```sh
 corepack enable
 pnpm install
 cp .env.example .env
-pnpm dev
+pnpm dev     # http://localhost:5173, database in ./data
 ```
-
-The dev server runs on `http://localhost:5173`. The database (`app.db`) goes into `./data`, change it with `DATA_DIR`.
-
-## Checks
 
 ```sh
 pnpm check   # svelte-check / typescript
 pnpm lint    # prettier + eslint
 pnpm format  # fix formatting
-pnpm test    # unit tests (server + browser via playwright)
+pnpm test    # unit tests
 ```
 
-## Database
-
-The schema lives in [src/lib/server/db/schema.ts](src/lib/server/db/schema.ts). After changing it, generate a migration:
-
-```sh
-pnpm db:generate
-```
-
-Migrations in [drizzle/](drizzle/) are applied automatically on server start.
+After changing [schema.ts](src/lib/server/db/schema.ts), run `pnpm db:generate`. Migrations in [drizzle/](drizzle/) are applied on server start.
 
 ## Commits and releases
 
-- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
-- User-facing changes get a changeset: `pnpm changeset`, with a short one-line description.
-- On push to `main` the release workflow opens a `chore: release` PR. Merging it bumps the version, updates [CHANGELOG.md](CHANGELOG.md), tags `vX.Y.Z` and publishes the docker image to `ghcr.io/bztes/vibes-tavla` for amd64 and arm64.
-- The CI workflow runs check, lint, the server tests and a test build of the image on every push and pull request.
+- [Conventional Commits](https://www.conventionalcommits.org/); user-facing changes get a one-line changeset (`pnpm changeset`).
+- CI runs check, lint, tests and a test build of the image on every push and pull request.
+- A push to `main` opens a `chore: release` PR. Merging it bumps the version, updates [CHANGELOG.md](CHANGELOG.md), tags `vX.Y.Z` and publishes the image to `ghcr.io/bztes/vibes-tavla`.
+
+## Android app
+
+[android/](android/) holds the kiosk app; the Docker image builds it and serves it at `/tavla.apk`. To build it yourself (JDK 17+, Android SDK via `ANDROID_HOME` or `android/local.properties`):
+
+```sh
+cd android && ./gradlew assembleRelease
+adb install app/build/outputs/apk/release/app-release.apk
+```
+
+### Signing key
+
+Android installs an update only if it is signed with the same key as the installed app. Without a key each build gets a new debug key.
+
+1. Create the key once, outside the repo. Only the password matters; the name prompts can be anything (they are readable in the APK).
+
+   ```sh
+   keytool -genkeypair -keystore ~/tavla.jks -alias tavla -keyalg RSA -keysize 4096 -validity 36500
+   ```
+
+2. Back up `tavla.jks` and its password. A new key means uninstalling the app on every device.
+3. Hand it to the build:
+   - Release workflow: repository secrets
+     ```sh
+     base64 -w0 ~/tavla.jks | gh secret set ANDROID_KEYSTORE_BASE64
+     gh secret set ANDROID_KEYSTORE_PASSWORD
+     ```
+   - `docker build`: `--secret id=android_keystore,src=tavla.jks --secret id=android_keystore_password,env=PASSWORD`
+   - Gradle: `android/keystore.properties` with `storeFile` and `storePassword`
+
+Docker does not cache-bust on new secrets: build once without cache after adding them. Check with `apksigner verify --print-certs tavla.apk`; the fingerprint must stay the same.
 
 ## Code map
 
-- [src/hooks.server.ts](src/hooks.server.ts): login stages, public routes and remote functions, PIN for the settings
-- [src/lib/server/login.ts](src/lib/server/login.ts), [src/lib/server/auth.ts](src/lib/server/auth.ts), [src/lib/server/totp.ts](src/lib/server/totp.ts): sessions, PIN, two-factor login
-- [src/lib/server/integrations/](src/lib/server/integrations/): API clients of the integrations, `state.ts` for their stored data
-- [src/lib/integrations/](src/lib/integrations/): one folder per integration type: its full view and the `Quick` controls for the home screen
-- [src/lib/remote/](src/lib/remote/): remote functions (`query` / `form` / `command`) used by the pages
-- [src/routes/media/](src/routes/media/): proxy for media of the integrations (range requests, credentials stay on the server)
-- [src/lib/components/dash/](src/lib/components/dash/): home screen grid, dock, PIN screen
-- [src/lib/components/ui/](src/lib/components/ui/): UI components, styles with tailwind-variants
+- [src/hooks.server.ts](src/hooks.server.ts): login stages, public routes, PIN for the settings
+- [src/lib/server/](src/lib/server/): sessions (`login.ts`, `auth.ts`), devices and their per-user settings (`device.ts`), two-factor login (`totp.ts`)
+- [src/lib/server/integrations/](src/lib/server/integrations/): server side of each provider, `state.ts` for their stored data
+- [src/lib/integrations/](src/lib/integrations/): client side, one folder per provider (view, home tile, ambient glance), found by [registry.ts](src/lib/integrations/registry.ts)
+- [src/lib/remote/](src/lib/remote/): remote functions (`query` / `form` / `command`)
+- [src/routes/media/](src/routes/media/): media proxy (range requests, credentials stay on the server)
+- [src/lib/components/dash/](src/lib/components/dash/): home and ambient screen, PIN screen
+- [src/lib/components/ui/](src/lib/components/ui/): UI components, styled with tailwind-variants
