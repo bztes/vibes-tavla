@@ -6,7 +6,7 @@
 import type { Units, Weather } from '#lib/integrations/weather/types.js';
 import { ServiceError, fetchService } from './http';
 import type { ServerIntegration } from './types';
-import { readState, updateState } from './state';
+import { cachedState, type Cached } from './state';
 
 export interface WeatherConfig {
 	location: string;
@@ -23,7 +23,7 @@ interface Place {
 
 interface WeatherState {
 	place: Place;
-	cache: { key: string; at: number; weather: Weather };
+	cache: Cached<Weather>;
 }
 
 /** A forecast is fetched again after this long (the models update hourly). */
@@ -172,38 +172,21 @@ export async function fetchWeather(place: Place, units: Units): Promise<Weather>
 	};
 }
 
-/** Requests to Open-Meteo under way, so tablets asking at the same time share one. */
-const pending = new Map<string, Promise<Weather>>();
-
 /** The forecast of an integration, from the cache while it is fresh. */
-export async function weatherFor(id: string, config: WeatherConfig): Promise<Weather> {
+export function weatherFor(id: string, config: WeatherConfig): Promise<Weather> {
 	const units = unitsOf(config);
 	const query = config.location.trim();
 	// the version changes with the forecast's shape, so older cached ones are fetched again
-	const key = `v2|${query}|${units}`;
-	const state = await readState<WeatherState>(id);
-	const cached = state.cache?.key === key ? state.cache : undefined;
-	if (cached && Date.now() - cached.at < FRESH_MS) return cached.weather;
-
-	const slot = `${id}|${key}`;
-	const running = pending.get(slot);
-	if (running) return running;
-	const run = (async () => {
-		try {
+	const key = `v3|${query}|${units}`;
+	return cachedState<Weather, WeatherState>(
+		id,
+		key,
+		{ fresh: FRESH_MS, stale: STALE_MS },
+		async (state) => {
 			const place = state.place?.query === query ? state.place : await findPlace(query);
-			const weather = await fetchWeather(place, units);
-			await updateState<WeatherState>(id, (s) => {
-				s.place = place;
-				s.cache = { key, at: Date.now(), weather };
-			});
-			return weather;
-		} catch (e) {
-			if (cached && Date.now() - cached.at < STALE_MS) return cached.weather;
-			throw e;
+			return { data: await fetchWeather(place, units), patch: { place } };
 		}
-	})().finally(() => pending.delete(slot));
-	pending.set(slot, run);
-	return run;
+	);
 }
 
 /** For the connection test: finds the place and gets its weather, without caching. */

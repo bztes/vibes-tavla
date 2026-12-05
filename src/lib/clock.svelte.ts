@@ -15,13 +15,20 @@ const subscribe = createSubscriber((update) => {
 });
 
 const timeFormat = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
+/** A time of day, e.g. 14:05 */
+export const timeLabel = (t: number) => timeFormat.format(t);
 const dateFormat = new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeric', month: 'long' });
 
 export const clock = {
+	/** epoch ms, updated each minute */
+	get now() {
+		subscribe();
+		return Date.now();
+	},
 	/** e.g. 14:05 */
 	get time() {
 		subscribe();
-		return timeFormat.format(Date.now());
+		return timeLabel(Date.now());
 	},
 	/** e.g. Sunday, 29 November */
 	get date() {

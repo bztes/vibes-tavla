@@ -6,6 +6,7 @@ import type { IntegrationProvider } from '#lib/integrations/types.js';
 import { Hub, hubServer, type HubConfig } from './vibes-materia';
 import { Subsonic, subsonicServer, type SubsonicConfig } from './subsonic';
 import { Immich, immichServer, type ImmichConfig } from './immich';
+import { calendarFor, calendarServer, type CalendarConfig } from './calendar';
 import { weatherFor, weatherServer, type WeatherConfig } from './weather';
 import type { ServerIntegration } from './types';
 
@@ -14,6 +15,7 @@ const SERVERS = {
 	'vibes-materia': hubServer,
 	subsonic: subsonicServer,
 	immich: immichServer,
+	calendar: calendarServer,
 	weather: weatherServer
 } satisfies Record<IntegrationProvider, ServerIntegration>;
 
@@ -41,6 +43,8 @@ export const subsonicOf = async (id: string) =>
 	new Subsonic(await configOf<SubsonicConfig>(id, 'subsonic'));
 export const immichOf = async (id: string) =>
 	new Immich(await configOf<ImmichConfig>(id, 'immich'));
+export const calendarOf = async (id: string) =>
+	calendarFor(id, await configOf<CalendarConfig>(id, 'calendar'));
 export const weatherOf = async (id: string) =>
 	weatherFor(id, await configOf<WeatherConfig>(id, 'weather'));
 

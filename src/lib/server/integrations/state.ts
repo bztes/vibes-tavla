@@ -42,3 +42,57 @@ export function updateState<T extends object, R = void>(
 	queues.set(id, tail);
 	return run;
 }
+
+/** A value kept in an integration's state, with the key it was made for and when. */
+export interface Cached<T> {
+	key: string;
+	at: number;
+	data: T;
+}
+
+/** Fetches under way, so tablets asking at the same time share one. */
+const pending = new Map<string, Promise<unknown>>();
+/** The last cache of each integration, so fresh hits need not read and parse the state. */
+const memory = new Map<string, Cached<unknown>>();
+
+/**
+ * The value an integration keeps in `state.cache`: as it is while younger than `fresh` ms and
+ * made for `key`, otherwise from `fetch`, saved with whatever else `fetch` puts in `patch`.
+ * While fetching fails, a cached value is used for up to `stale` ms.
+ */
+export async function cachedState<T, S extends { cache: Cached<T> }>(
+	id: string,
+	key: string,
+	{ fresh, stale }: { fresh: number; stale: number },
+	fetch: (state: Partial<Omit<S, 'cache'>>) => Promise<{ data: T; patch?: Partial<S> }>
+): Promise<T> {
+	const slot = `${id}|${key}`;
+	const hot = memory.get(id) as Cached<T> | undefined;
+	if (hot?.key === key && Date.now() - hot.at < fresh) return hot.data;
+	if (pending.has(slot)) return pending.get(slot) as Promise<T>;
+
+	const { cache, ...state } = await readState<S>(id);
+	const cached = cache?.key === key ? cache : undefined;
+	if (cached) memory.set(id, cached);
+	if (cached && Date.now() - cached.at < fresh) return cached.data;
+	// another request may have started one while the state was read
+	if (pending.has(slot)) return pending.get(slot) as Promise<T>;
+
+	const run = (async () => {
+		try {
+			const { data, patch } = await fetch(state);
+			const fetched = { key, at: Date.now(), data };
+			await updateState<S>(id, (s) => {
+				Object.assign(s, patch);
+				s.cache = fetched;
+			});
+			memory.set(id, fetched);
+			return data;
+		} catch (e) {
+			if (cached && Date.now() - cached.at < stale) return cached.data;
+			throw e;
+		}
+	})().finally(() => pending.delete(slot));
+	pending.set(slot, run);
+	return run;
+}

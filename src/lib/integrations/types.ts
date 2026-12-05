@@ -97,6 +97,32 @@ export const INTEGRATIONS = {
 			}
 		]
 	},
+	calendar: {
+		label: 'Calendar',
+		description: 'Upcoming events of ICS feeds and CalDAV calendars, as a month and an agenda.',
+		icon: 'calendar',
+		fields: [
+			{
+				key: 'url',
+				label: 'Calendar addresses',
+				placeholder: 'https://cloud.example.com/remote.php/dav',
+				hint: 'An ICS link (webcal:// too, e.g. the secret address of a Google calendar), or a CalDAV address: a calendar, or the server to show all of the account’s calendars. Several, separated by spaces, are shown together.'
+			},
+			{
+				key: 'user',
+				label: 'User name',
+				optional: true,
+				hint: 'For CalDAV, or a feed behind a login.'
+			},
+			{
+				key: 'password',
+				label: 'Password',
+				secret: true,
+				optional: true,
+				hint: 'Preferably an app password (Nextcloud, iCloud, Fastmail).'
+			}
+		]
+	},
 	weather: {
 		label: 'Weather',
 		description: 'Current weather and a 7-day forecast for any place in the world, by Open-Meteo.',
