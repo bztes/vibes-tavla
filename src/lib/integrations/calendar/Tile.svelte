@@ -27,7 +27,7 @@
 						<span class="w-1 shrink-0 rounded-full" style:background-color={color(e.calendar)}
 						></span>
 						<span class="grid min-w-0 leading-tight">
-							<span class="truncate font-semibold">{e.title}</span>
+							<span class="truncate text-sm font-semibold">{e.title}</span>
 							<span class="truncate text-xs text-muted tabular-nums">
 								{spanLabel(e, live.today)}
 							</span>
@@ -42,16 +42,16 @@
 			<span class="text-sm text-muted">Nothing more today</span>
 			{#if live.later}
 				{@const e = live.later.event}
-				<span class="flex min-w-0 items-center gap-2">
-					<span class="size-2 shrink-0 rounded-full" style:background-color={color(e.calendar)}
+				<span class="flex min-w-0 items-stretch gap-2">
+					<span class="w-1 shrink-0 rounded-full" style:background-color={color(e.calendar)}
 					></span>
-					<span class="truncate text-sm">
-						<span class="text-muted tabular-nums">
+					<span class="grid min-w-0 leading-tight">
+						<span class="truncate text-sm font-semibold">{e.title}</span>
+						<span class="truncate text-xs text-muted tabular-nums">
 							{relativeDay(live.later.day, live.today)}{e.allDay
 								? ''
-								: ` ${spanLabel(e, live.later.day)}`}
+								: ` · ${spanLabel(e, live.later.day)}`}
 						</span>
-						{e.title}
 					</span>
 				</span>
 			{/if}
