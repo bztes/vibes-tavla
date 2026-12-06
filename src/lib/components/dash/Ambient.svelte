@@ -6,6 +6,7 @@
 	a few seconds after it opened).
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { clock } from '#lib/clock.svelte.js';
 	import { ambient } from '#lib/ambient.svelte.js';
@@ -16,11 +17,34 @@
 
 	let { connections }: { connections: ConnectionInfo[] } = $props();
 
-	const photos = $derived(
-		connections.flatMap(
-			(connection) => partsOf(connection.integration)?.ambientPhotos?.(connection) ?? []
-		)
-	);
+	/** while it is open, the photo list is asked for again this often */
+	const RELOAD_MS = 5 * 60_000;
+
+	let photos = $state<string[]>([]);
+
+	// asks the connections for their photos when it opens, and again now and then
+	$effect(() => {
+		if (!ambient.open) return;
+		const list = connections;
+		let gone = false;
+		const photosOf = async (connection: ConnectionInfo) => {
+			try {
+				return (await partsOf(connection.integration)?.ambientPhotos?.(connection)) ?? [];
+			} catch {
+				return []; // away for a moment: the next load catches up
+			}
+		};
+		const load = async () => {
+			const lists = await Promise.all(list.map(photosOf));
+			if (!gone) photos = lists.flat();
+		};
+		void untrack(load);
+		const id = setInterval(() => void load(), RELOAD_MS);
+		return () => {
+			gone = true;
+			clearInterval(id);
+		};
+	});
 	const glances = $derived(
 		connections.flatMap((connection) => {
 			const Glance = partsOf(connection.integration)?.Glance;
@@ -38,7 +62,7 @@
 
 {#if ambient.open}
 	<div
-		class="fixed inset-0 z-[44] bg-black text-white select-none"
+		class="fixed inset-0 z-44 bg-black text-white select-none"
 		transition:fade={{ duration: 600 }}
 	>
 		{#if photos.length}

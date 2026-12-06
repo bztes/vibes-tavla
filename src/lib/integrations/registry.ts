@@ -32,9 +32,10 @@ export interface Integration extends IntegrationInfo {
 	Tile?: Component<{ connection: ConnectionInfo }>;
 	/**
 	 * image addresses for the ambient screen's slideshow, in the order to show them; the photos of
-	 * all connections that have some play one after another. Called in a reactive context.
+	 * all connections that have some play one after another. Asked for each time the ambient
+	 * screen opens, and every few minutes while it is open.
 	 */
-	ambientPhotos?: (connection: ConnectionInfo) => string[];
+	ambientPhotos?: (connection: ConnectionInfo) => Promise<string[]>;
 	/**
 	 * a small glance on the ambient screen, white on the background, in an <AmbientTap>; nothing
 	 * while nothing is up

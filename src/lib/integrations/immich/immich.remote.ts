@@ -50,6 +50,12 @@ export const getAlbumAssets = query(v.object({ connection: id, album: id }), asy
 /** The pinned albums and their photos. Public like the dashboard; pins are shared by all tablets. */
 export const getFrame = query(id, (connection) => frameOf(connection));
 
+/** The pinned albums' photos as they are now, for the ambient screen. */
+export const getAmbientPhotos = command(id, async (connection) => {
+	await service(() => sync(connection));
+	return (await frameOf(connection)).photos;
+});
+
 /** The new photos were looked at: the home tile and the ambient screen stop counting them. */
 export const markPhotosSeen = command(id, async (connection) => {
 	await markSeen(connection);

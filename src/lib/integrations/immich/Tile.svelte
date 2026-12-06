@@ -9,14 +9,14 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Slideshow from '#lib/components/dash/Slideshow.svelte';
 	import { unseenPhotos } from './types';
-	import { ambientPhotos } from './ambient';
+	import { tilePhotos } from './ambient';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
 	const frame = $derived(getFrame(connection.id).current);
 	const fresh = $derived(frame ? unseenPhotos(frame).length : 0);
 	const albums = $derived(frame?.pins.map((p) => p.name).join(', ') ?? '');
-	const photos = $derived(ambientPhotos(connection));
+	const photos = $derived(tilePhotos(connection));
 </script>
 
 {#if frame?.photos.length}
