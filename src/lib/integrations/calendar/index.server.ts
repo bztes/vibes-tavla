@@ -13,7 +13,8 @@ import { cachedState, type Cached } from '#lib/server/integrations/state.js';
 import { getSettings } from '#lib/server/integrations/settings.js';
 
 export interface CalendarConfig {
-	url: string;
+	/** ICS feeds and CalDAV addresses, shown together */
+	urls: string[];
 	user: string;
 	password: string;
 }
@@ -47,10 +48,7 @@ const SERVER_ZONE = (() => {
 
 /** The addresses of a configuration, webcal:// as https://. */
 const addressesOf = (config: CalendarConfig) =>
-	config.url
-		.split(/\s+/)
-		.filter(Boolean)
-		.map((u) => u.replace(/^webcals?:\/\//i, 'https://'));
+	config.urls.map((u) => u.replace(/^webcals?:\/\//i, 'https://'));
 
 type Span = { from: number; to: number };
 
@@ -272,7 +270,7 @@ const sortKey = (e: CalendarEvent) => (e.allDay ? Date.parse(e.start) : e.start)
 /** Changes whenever the configuration does, so its cache is not used for another. */
 const configKey = (config: CalendarConfig) =>
 	createHash('sha256')
-		.update(JSON.stringify([config.url, config.user, config.password]))
+		.update(JSON.stringify([config.urls, config.user, config.password]))
 		.digest('hex');
 
 /** The events of a connection, from the cache while it is fresh. */

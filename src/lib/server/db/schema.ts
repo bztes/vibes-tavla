@@ -38,7 +38,7 @@ export const connection = sqliteTable('connection', {
 	/** position in the dock, ascending */
 	sort: integer('sort').notNull().default(0),
 	/** connection settings of the integration, secrets included: never sent to the browser */
-	config: text('config', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+	config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
 	/**
 	 * Whatever the integration keeps between requests (pinned albums …), shape up to it: see
 	 * `#lib/server/integrations/state.ts`. Never sent to the browser as is.

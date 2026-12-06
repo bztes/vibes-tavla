@@ -50,6 +50,13 @@
       "when": 1796556690041,
       "tag": "0006_user_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796576936154,
+      "tag": "0007_calendar_urls",
+      "breakpoints": true
     }
   ]
 }

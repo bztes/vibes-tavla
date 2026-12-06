@@ -95,7 +95,7 @@ export async function setSettings<C extends object>(
 	integration: IntegrationId,
 	{ id, name, icon, config: given }: Settings<C> & { id?: string }
 ): Promise<string> {
-	const config = given as Record<string, string>;
+	const config = given as Record<string, unknown>;
 	if (id) {
 		await requireEditable(id);
 		const [row] = await db

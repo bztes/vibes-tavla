@@ -21,20 +21,24 @@ export const getCalendar = query(v.string(), async (connection) =>
 /** The settings for the form; the password stays here. */
 export const getCalendarSettings = query(v.string(), async (id) => {
 	const { name, icon, config } = await ownSettings<CalendarConfig>(id, 'calendar');
-	return { name, icon, url: config.url, user: config.user, passwordSet: !!config.password };
+	return { name, icon, urls: config.urls, user: config.user, passwordSet: !!config.password };
 });
 
 const Settings = v.object({
 	...SettingsBase,
-	url: v.pipe(text(2000), v.nonEmpty('Enter the address of a calendar')),
+	urls: v.pipe(
+		v.array(v.pipe(text(2000), v.nonEmpty('Enter the address of a calendar'))),
+		v.minLength(1, 'Enter the address of a calendar'),
+		v.maxLength(50, 'Up to 50 calendars')
+	),
 	user: text(200),
 	/** empty keeps the stored one */
 	password: text(500)
 });
 
-async function configOf({ id, url, user, password }: v.InferOutput<typeof Settings>) {
+async function configOf({ id, urls, user, password }: v.InferOutput<typeof Settings>) {
 	return {
-		url,
+		urls,
 		user,
 		password: await keepSecret<CalendarConfig>(id, 'calendar', 'password', password)
 	} satisfies CalendarConfig;

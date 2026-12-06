@@ -43,8 +43,7 @@
 			{#if live.later}
 				{@const e = live.later.event}
 				<span class="flex min-w-0 items-stretch gap-2">
-					<span class="w-1 shrink-0 rounded-full" style:background-color={color(e.calendar)}
-					></span>
+					<span class="w-1 shrink-0 rounded-full" style:background-color={color(e.calendar)}></span>
 					<span class="grid min-w-0 leading-tight">
 						<span class="truncate text-sm font-semibold">{e.title}</span>
 						<span class="truncate text-xs text-muted tabular-nums">

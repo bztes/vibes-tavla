@@ -28,21 +28,19 @@
 		password: ''
 	});
 
-	/** One row per address; the server takes them separated by spaces. */
+	/** One row per address. */
 	let nextKey = 0;
 	const row = (url = '') => ({ key: nextKey++, url });
-	let addresses = $state((stored?.url.split(/\s+/).filter(Boolean) ?? []).map((u) => row(u)));
+	let addresses = $state((stored?.urls ?? []).map((u) => row(u)));
 	if (!addresses.length) addresses.push(row());
 
 	let inputs = $state<HTMLInputElement[]>([]);
 
-	const url = () =>
-		addresses
-			.map((a) => a.url.trim())
-			.filter(Boolean)
-			.join(' ');
-
-	const settings = () => ({ id, ...s, url: url() });
+	const settings = () => ({
+		id,
+		...s,
+		urls: addresses.map((a) => a.url.trim()).filter(Boolean)
+	});
 
 	async function addRow(at = addresses.length, value = '') {
 		addresses.splice(at, 0, row(value));
@@ -117,8 +115,8 @@
 						required={i === 0}
 						bind:ref={inputs[i]}
 						bind:value={address.url}
-						onpaste={(e) => paste(e, i)}
-						onkeydown={(e) => keydown(e, i)}
+						onpaste={(e: ClipboardEvent) => paste(e, i)}
+						onkeydown={(e: KeyboardEvent) => keydown(e, i)}
 					/>
 					{#if addresses.length > 1}
 						<Button
