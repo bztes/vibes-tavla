@@ -1,5 +1,25 @@
 # @bztes/vibes-tavla
 
+## 0.5.0
+
+### Minor Changes
+
+- [`9888002`](https://github.com/bztes/vibes-tavla/commit/98880029d4b558595f62286dfec4abb25fabbb10) Thanks [@bztes](https://github.com/bztes)! - New Calendar integration for ICS feeds and CalDAV: month view, agenda, home tile and ambient glance.
+
+- [`05f17db`](https://github.com/bztes/vibes-tavla/commit/05f17dbdb52813b58554b1f6ad89938d92ca32cd) Thanks [@bztes](https://github.com/bztes)! - Each integration lives in one folder with its own settings form; plugins in `src/lib/plugins/` load too.
+
+- [`317a8ed`](https://github.com/bztes/vibes-tavla/commit/317a8ed444b0d99b03c61711e32ee3b555995cc7) Thanks [@bztes](https://github.com/bztes)! - New Timers & alarms integration: shared timers and alarms that ring on every tablet.
+
+- [`fad176f`](https://github.com/bztes/vibes-tavla/commit/fad176ff6eb76872cb6182f0bacb38d42069280f) Thanks [@bztes](https://github.com/bztes)! - Each user has their own settings PIN; admins can set or reset it.
+
+- [`fad176f`](https://github.com/bztes/vibes-tavla/commit/fad176ff6eb76872cb6182f0bacb38d42069280f) Thanks [@bztes](https://github.com/bztes)! - Connections have an owner and are switched on per user and device; new ones start hidden.
+
+### Patch Changes
+
+- [`d354cb2`](https://github.com/bztes/vibes-tavla/commit/d354cb2151ec82dd78284d662186ae5ac0230a12) Thanks [@bztes](https://github.com/bztes)! - Calendar tile shows the next event's title first, in a smaller font.
+
+- [`05f17db`](https://github.com/bztes/vibes-tavla/commit/05f17dbdb52813b58554b1f6ad89938d92ca32cd) Thanks [@bztes](https://github.com/bztes)! - Settings → Integrations is now called Connections.
+
 ## 0.4.0
 
 ### Minor Changes
