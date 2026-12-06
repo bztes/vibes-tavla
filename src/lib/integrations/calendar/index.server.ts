@@ -280,7 +280,7 @@ function calendarFor(id: string, config: CalendarConfig): Promise<CalendarData> 
 	const sourcesKey = configKey(config);
 	return cachedState<CalendarData, CalendarState>(
 		id,
-		`v2|${sourcesKey}|${span.from}`,
+		`v3|${sourcesKey}|${span.from}`,
 		{ fresh: FRESH_MS, stale: STALE_MS },
 		async (state) => {
 			const known = state.sources;

@@ -11,6 +11,12 @@ export interface CalendarInfo {
 	color: string;
 }
 
+/**
+ * When to remind of an event (VALARM): `offset` ms after its start, or its end with `fromEnd`
+ * (negative: before), or at a fixed time.
+ */
+export type Reminder = { offset: number; fromEnd?: true } | { at: number };
+
 interface EventBase {
 	/** the calendar, the UID and the occurrence */
 	id: string;
@@ -19,6 +25,7 @@ interface EventBase {
 	title: string;
 	location?: string;
 	description?: string;
+	reminders?: Reminder[];
 }
 
 export interface TimedEvent extends EventBase {
@@ -111,6 +118,17 @@ export function byDay(events: CalendarEvent[]) {
 /** Whether an event is not over at a time. */
 export const notOver = (e: CalendarEvent, now: number) =>
 	e.allDay ? dayStart(e.end) > now : e.end > now;
+
+/** When an event starts and ends, as epoch ms; all-day events at local midnight. */
+const spanOf = (e: CalendarEvent) =>
+	e.allDay ? { start: dayStart(e.start), end: dayStart(e.end) } : { start: e.start, end: e.end };
+
+/** The times an event reminds of itself, as epoch ms. */
+export function reminderTimes(e: CalendarEvent): number[] {
+	if (!e.reminders) return [];
+	const { start, end } = spanOf(e);
+	return e.reminders.map((r) => ('at' in r ? r.at : (r.fromEnd ? end : start) + r.offset));
+}
 
 /** Whether a timed event is under way at a time. */
 export const isNow = (e: CalendarEvent, now: number) => !e.allDay && e.start <= now && e.end > now;

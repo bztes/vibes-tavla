@@ -4,7 +4,7 @@
  * without its VTIMEZONE, floating times) are placed here with the time zones the runtime knows.
  */
 import ICAL from 'ical.js';
-import type { CalendarEvent } from './types';
+import type { CalendarEvent, Reminder } from './types';
 
 export type ParsedEvent = Omit<CalendarEvent, 'calendar'>;
 
@@ -94,6 +94,37 @@ const tzidOf = (c: ICAL.Component, name: string) => {
 	return typeof v === 'string' ? v : undefined;
 };
 
+/** reminders past this many are left out */
+const MAX_REMINDERS = 10;
+/** alarms that show or sound something; EMAIL goes elsewhere, NONE is Apple's placeholder */
+const REMINDING = new Set(['DISPLAY', 'AUDIO']);
+
+/** The reminders (VALARMs) of an event or occurrence. */
+function remindersOf(c: ICAL.Component): Reminder[] | undefined {
+	const out: Reminder[] = [];
+	const seen = new Set<string>();
+	for (const alarm of c.getAllSubcomponents('valarm')) {
+		const action = String(alarm.getFirstPropertyValue('action') ?? '').toUpperCase();
+		if (!REMINDING.has(action)) continue;
+		const trigger = alarm.getFirstProperty('trigger');
+		const value = trigger?.getFirstValue();
+		let r: Reminder;
+		if (value instanceof ICAL.Duration) {
+			const fromEnd = String(trigger!.getParameter('related') ?? '').toUpperCase() === 'END';
+			r = { offset: value.toSeconds() * 1000, ...(fromEnd && { fromEnd: true as const }) };
+		} else if (value instanceof ICAL.Time) {
+			// a fixed trigger is in UTC
+			r = { at: value.toUnixTime() * 1000 };
+		} else continue;
+		const key = JSON.stringify(r);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(r);
+		if (out.length >= MAX_REMINDERS) break;
+	}
+	return out.length ? out : undefined;
+}
+
 /** The VCALENDARs of a document (usually one). */
 function calendarsIn(text: string) {
 	const jcal = ICAL.parse(text) as unknown[];
@@ -156,7 +187,8 @@ function expandCalendar(
 				id: `${item.uid}|${key}`,
 				title: textOf(c, 'summary', 200) ?? '(No title)',
 				location: textOf(c, 'location', 200),
-				description: textOf(c, 'description', 1000)
+				description: textOf(c, 'description', 1000),
+				reminders: remindersOf(c)
 			};
 			if (start.isDate) {
 				let last = end;

@@ -167,6 +167,90 @@ END:VEVENT`),
 	});
 });
 
+describe('reminders', () => {
+	it('reads display and audio alarms, relative to start or end, and fixed ones', () => {
+		const cal = expandIcs(
+			ics(`BEGIN:VEVENT
+UID:a
+DTSTART:20261201T100000Z
+DTEND:20261201T110000Z
+SUMMARY:Dentist
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT15M
+END:VALARM
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER;RELATED=END:PT0S
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER;VALUE=DATE-TIME:20261130T180000Z
+END:VALARM
+BEGIN:VALARM
+ACTION:EMAIL
+TRIGGER:-P1D
+END:VALARM
+BEGIN:VALARM
+ACTION:NONE
+TRIGGER;VALUE=DATE-TIME:19760401T005545Z
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b
+DTSTART:20261202T100000Z
+SUMMARY:No alarm
+END:VEVENT`),
+			range,
+			'UTC'
+		);
+		const by = Object.fromEntries(cal.events.map((e) => [e.title, e]));
+		expect(by.Dentist.reminders).toEqual([
+			{ offset: -15 * 60_000 },
+			{ offset: 0, fromEnd: true },
+			{ at: Date.UTC(2026, 10, 30, 18) }
+		]);
+		expect(by['No alarm'].reminders).toBeUndefined();
+	});
+
+	it('gives each occurrence the alarms of its own event', () => {
+		const cal = expandIcs(
+			ics(`BEGIN:VEVENT
+UID:r
+DTSTART:20261201T100000Z
+DTEND:20261201T110000Z
+RRULE:FREQ=DAILY;COUNT=2
+SUMMARY:Daily
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT10M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:r
+RECURRENCE-ID:20261202T100000Z
+DTSTART:20261202T120000Z
+DTEND:20261202T130000Z
+SUMMARY:Daily
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+END:VALARM
+END:VEVENT`),
+			range,
+			'UTC'
+		);
+		expect(cal.events.map((e) => e.reminders)).toEqual([
+			[{ offset: -10 * 60_000 }],
+			[{ offset: -60 * 60_000 }]
+		]);
+	});
+});
+
 describe('hexColor', () => {
 	it('normalizes hex colors and refuses the rest', () => {
 		expect(hexColor('#ABC')).toBe('#aabbcc');
