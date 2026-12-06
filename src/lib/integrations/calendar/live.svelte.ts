@@ -1,4 +1,4 @@
-import { getCalendar } from '#lib/remote/calendar.remote.js';
+import { getCalendar } from './calendar.remote';
 import { clock } from '#lib/clock.svelte.js';
 import { poll } from '../poll.svelte.js';
 import { addDays, byDay, dayKey, notOver, type CalendarData, type CalendarEvent } from './types';
@@ -18,11 +18,11 @@ function daysIn(data: CalendarData | undefined) {
 }
 
 /**
- * The events of an integration, kept fresh, by day, and what is left of today.
+ * The events of a connection, kept fresh, by day, and what is left of today.
  * Call it in a component's script.
  */
-export function liveCalendar(integration: () => string) {
-	const calendar = $derived(getCalendar(integration()));
+export function liveCalendar(connection: () => string) {
+	const calendar = $derived(getCalendar(connection()));
 	poll(() => calendar, POLL_MS);
 
 	const data = $derived(calendar.current);

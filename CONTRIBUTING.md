@@ -2,7 +2,7 @@
 
 ## Architecture
 
-One SvelteKit (adapter-node) process with a SQLite database (`app.db`). The browser never talks to the services: remote functions and the `/media` proxy add the credentials on the server. An integration keeps its data in the `state` JSON of its row, not in tables of its own.
+One SvelteKit (adapter-node) process with a SQLite database (`app.db`). The browser never talks to the services: remote functions and the `/media` proxy add the credentials on the server. A connection keeps its data in the `state` JSON of its row, not in tables of its own.
 
 ## Development
 
@@ -65,9 +65,9 @@ Docker does not cache-bust on new secrets: build once without cache after adding
 
 - [src/hooks.server.ts](src/hooks.server.ts): login stages, public routes, PIN for the settings
 - [src/lib/server/](src/lib/server/): sessions (`login.ts`, `auth.ts`), devices and their per-user settings (`device.ts`), two-factor login (`totp.ts`)
-- [src/lib/server/integrations/](src/lib/server/integrations/): server side of each provider, `state.ts` for their stored data
-- [src/lib/integrations/](src/lib/integrations/): client side, one folder per provider (view, home tile, ambient glance), found by [registry.ts](src/lib/integrations/registry.ts)
-- [src/lib/remote/](src/lib/remote/): remote functions (`query` / `form` / `command`)
+- [src/lib/integrations/](src/lib/integrations/): one folder per integration: `index.ts` registers it (`Settings`, `View`, `Tile` …), `<integration>.remote.ts` serves its data and settings, `index.server.ts` its media
+- [src/lib/server/integrations/](src/lib/server/integrations/): what the integrations share on the server: HTTP helpers, `state.ts` for their stored data
+- [src/lib/remote/](src/lib/remote/): remote functions (`query` / `form` / `command`) that are not an integration's
 - [src/routes/media/](src/routes/media/): media proxy (range requests, credentials stay on the server)
 - [src/lib/components/dash/](src/lib/components/dash/): home and ambient screen, PIN screen
 - [src/lib/components/ui/](src/lib/components/ui/): UI components, styled with tailwind-variants

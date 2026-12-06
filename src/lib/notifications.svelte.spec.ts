@@ -33,7 +33,7 @@ describe('notifications', () => {
 		expect(toasts[0].description).toBe('refused');
 	});
 
-	it('scopes keys and labels toasts per integration', () => {
+	it('scopes keys and labels toasts per connection', () => {
 		const a = notifier({ id: 'a', name: 'Hub A', icon: 'house' });
 		const b = notifier({ id: 'b', name: 'Hub B' });
 		a.info('x', undefined, { key: 'k' });

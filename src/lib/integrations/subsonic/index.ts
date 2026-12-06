@@ -1,7 +1,18 @@
-import type { Integration } from '../registry';
-import View from './MusicView.svelte';
+import { register } from '../register';
+import View from './View.svelte';
+import Settings from './Settings.svelte';
 import Tile from './Tile.svelte';
 import Glance from './Glance.svelte';
-import Services from './PlayerAudio.svelte';
+import Services from './Services.svelte';
 
-export default { provider: 'subsonic', View, Tile, Glance, Services } satisfies Integration;
+register({
+	id: 'subsonic',
+	label: 'Music (Subsonic)',
+	description: 'Albums, playlists and playback from vibes-stream or another OpenSubsonic server.',
+	icon: 'music',
+	Settings,
+	View,
+	Tile,
+	Glance,
+	Services
+});

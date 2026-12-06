@@ -1,6 +1,6 @@
 <!--
 	The home screen: clock, buttons for the ambient screen and settings, and one tile per
-	integration, all the same size. Every app opens from here; the browser's (or Android's) back
+	connection, all the same size. Every app opens from here; the browser's (or Android's) back
 	goes back here.
 -->
 <script lang="ts">
@@ -10,11 +10,11 @@
 	import { setShown } from '#lib/shown.svelte.js';
 	import { resolve } from '$app/paths';
 	import AppTile from '#lib/integrations/AppTile.svelte';
-	import type { IntegrationInfo } from '#lib/integrations/types.js';
+	import type { ConnectionInfo } from '#lib/integrations/types.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 
-	let { integrations }: { integrations: IntegrationInfo[] } = $props();
+	let { connections }: { connections: ConnectionInfo[] } = $props();
 
 	// behind the ambient screen the tiles wait
 	setShown(() => !ambient.open);
@@ -48,10 +48,10 @@
 		</div>
 	</header>
 
-	{#if integrations.length}
+	{#if connections.length}
 		<div class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 md:gap-4">
-			{#each integrations as i (i.id)}
-				<AppTile integration={i} />
+			{#each connections as i (i.id)}
+				<AppTile connection={i} />
 			{/each}
 		</div>
 	{:else}
@@ -61,8 +61,8 @@
 				title="Nothing connected yet"
 				description="Connect your smart home hub or music server in the settings."
 			>
-				<Button variant="primary" href={resolve('/(dash)/settings/integrations')}>
-					Add an integration
+				<Button variant="primary" href={resolve('/(dash)/settings/connections')}>
+					Add a connection
 				</Button>
 			</EmptyState>
 		</div>

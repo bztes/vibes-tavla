@@ -48,10 +48,10 @@ export interface PlaylistDetail extends Playlist {
 }
 
 /** Song and cover URLs go through the dashboard, which adds the app password. */
-export const streamUrl = (integration: string, song: string) =>
-	`/media/${encodeURIComponent(integration)}/stream/${encodeURIComponent(song)}`;
+export const streamUrl = (connection: string, song: string) =>
+	`/media/${encodeURIComponent(connection)}/stream/${encodeURIComponent(song)}`;
 
-export const coverUrl = (integration: string, cover: string | undefined, size = 300) =>
+export const coverUrl = (connection: string, cover: string | undefined, size = 300) =>
 	cover
-		? `/media/${encodeURIComponent(integration)}/cover/${encodeURIComponent(cover)}?size=${size}`
+		? `/media/${encodeURIComponent(connection)}/cover/${encodeURIComponent(cover)}?size=${size}`
 		: undefined;

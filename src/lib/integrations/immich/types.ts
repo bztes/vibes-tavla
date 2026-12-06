@@ -60,10 +60,10 @@ export interface Pin {
 
 /** Thumbnails and videos go through the dashboard, which adds the API key. */
 export const photoUrl = (
-	integration: string,
+	connection: string,
 	asset: string,
 	kind: 'thumb' | 'preview' | 'video' = 'thumb'
-) => `/media/${encodeURIComponent(integration)}/${kind}/${encodeURIComponent(asset)}`;
+) => `/media/${encodeURIComponent(connection)}/${kind}/${encodeURIComponent(asset)}`;
 
 /** Photos added this recently count as new: the frame shows them first. */
 export const FRESH_MS = 7 * 24 * 3600_000;

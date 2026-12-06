@@ -3,11 +3,11 @@
  * pinned albums.
  */
 import { closeLayer, layer, openLayer } from '#lib/layers.svelte.js';
-import type { IntegrationInfo } from '../types';
+import type { ConnectionInfo } from '../types';
 
 /** Photos full screen in the <Lightbox>: whole albums or only some of their photos, album after album. */
 export interface ViewerRequest {
-	integration: IntegrationInfo;
+	connection: ConnectionInfo;
 	albums: {
 		album: string;
 		name: string;

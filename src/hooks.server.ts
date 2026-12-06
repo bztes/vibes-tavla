@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
-import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { ensureDb } from '#lib/server/db/index.js';
 import { extendUnlock } from '#lib/server/auth.js';
@@ -13,6 +13,11 @@ import {
 	validateSession
 } from '#lib/server/login.js';
 import { DEVICE_DEFAULTS } from '#lib/types.js';
+
+/** A remote function's input failed its schema: its first message, for the form that sent it. */
+export const handleError: HandleServerError = ({ kind, issues }) => {
+	if (kind === 'validation' && issues[0]) return { message: issues[0].message };
+};
 
 export const init: ServerInit = async () => {
 	if (building) return;

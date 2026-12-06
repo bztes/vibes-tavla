@@ -3,24 +3,24 @@
 	Lives in the layout.
 -->
 <script lang="ts">
-	import type { IntegrationInfo } from '../types';
+	import type { ConnectionInfo } from '../types';
 	import { viewer } from './viewer.svelte';
-	import PhotoViewer from './PhotoViewer.svelte';
-	import FullscreenBoundary from './FullscreenBoundary.svelte';
-	import Watcher from './Watcher.svelte';
+	import PhotoViewer from './components/PhotoViewer.svelte';
+	import FullscreenBoundary from './components/FullscreenBoundary.svelte';
+	import Watcher from './components/Watcher.svelte';
 
-	/** the Immich integrations */
-	let { integrations: immich }: { integrations: IntegrationInfo[] } = $props();
+	/** the Immich connections */
+	let { connections: immich }: { connections: ConnectionInfo[] } = $props();
 
-	// the integration was removed while its viewer was open
+	// the connection was removed while its viewer was open
 	$effect(() => {
-		if (viewer.current && !immich.some((i) => i.id === viewer.current?.integration.id))
+		if (viewer.current && !immich.some((i) => i.id === viewer.current?.connection.id))
 			viewer.close();
 	});
 </script>
 
 {#each immich as i (i.id)}
-	<Watcher integration={i} />
+	<Watcher connection={i} />
 {/each}
 
 {#if viewer.current}

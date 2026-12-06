@@ -1,1 +1,1 @@
-<!-- The integration is shown by the layout. -->
+<!-- The connection is shown by the layout. -->

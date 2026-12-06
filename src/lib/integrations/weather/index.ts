@@ -1,6 +1,16 @@
-import type { Integration } from '../registry';
-import View from './WeatherView.svelte';
+import { register } from '../register';
+import View from './View.svelte';
+import Settings from './Settings.svelte';
 import Tile from './Tile.svelte';
 import Glance from './Glance.svelte';
 
-export default { provider: 'weather', View, Tile, Glance } satisfies Integration;
+register({
+	id: 'weather',
+	label: 'Weather',
+	description: 'Current weather and a 7-day forecast for any place in the world, by Open-Meteo.',
+	icon: 'weather',
+	Settings,
+	View,
+	Tile,
+	Glance
+});

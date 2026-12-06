@@ -1,6 +1,6 @@
 <!--
-	A tile of the home screen: one integration, all tiles the same size. Icon and name at the top,
-	the integration's live glance (children) at the bottom; the whole tile opens the integration.
+	A tile of the home screen: one connection, all tiles the same size. Icon and name at the top,
+	the connection's live glance (children) at the bottom; the whole tile opens the connection.
 	With a background (e.g. photos or a cover) the text turns white over a dark gradient.
 -->
 <script lang="ts">
@@ -8,10 +8,10 @@
 	import { resolve } from '$app/paths';
 	import { iconFor } from '#lib/icons.js';
 	import { tile } from '#lib/components/ui/tile.js';
-	import type { IntegrationInfo } from '#lib/integrations/types.js';
+	import type { ConnectionInfo } from '#lib/integrations/types.js';
 
 	interface Props {
-		integration: IntegrationInfo;
+		connection: ConnectionInfo;
 		/** fills the tile behind the text */
 		background?: Snippet;
 		/** top right, e.g. a "3 new" badge */
@@ -20,13 +20,13 @@
 		children?: Snippet;
 	}
 
-	let { integration, background, badge, children }: Props = $props();
+	let { connection, background, badge, children }: Props = $props();
 
-	const Icon = $derived(iconFor(integration.icon));
+	const Icon = $derived(iconFor(connection.icon));
 </script>
 
 <a
-	href={resolve('/(dash)/app/[id]', { id: integration.id })}
+	href={resolve('/(dash)/app/[id]', { id: connection.id })}
 	class={tile({ tone: background ? 'media' : 'surface', class: 'aspect-square' })}
 >
 	{#if background}
@@ -46,7 +46,7 @@
 			background ? 'text-white/90 drop-shadow' : 'text-muted'
 		]}
 	>
-		<Icon /><span class="truncate">{integration.name}</span>
+		<Icon /><span class="truncate">{connection.name}</span>
 		{#if badge}<span class="ml-auto shrink-0">{@render badge()}</span>{/if}
 	</span>
 

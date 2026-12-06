@@ -4,16 +4,16 @@
 -->
 <script lang="ts">
 	import AmbientTap from '#lib/components/dash/AmbientTap.svelte';
-	import type { IntegrationInfo } from '../types';
+	import type { ConnectionInfo } from '../types';
 	import { liveCalendar } from './live.svelte';
 	import { addDays, isNow, spanLabel, type CalendarEvent } from './types';
 
-	let { integration }: { integration: IntegrationInfo } = $props();
+	let { connection }: { connection: ConnectionInfo } = $props();
 
 	/** entries the glance shows at most */
 	const MAX = 3;
 
-	const live = liveCalendar(() => integration.id);
+	const live = liveCalendar(() => connection.id);
 	const tomorrow = $derived(addDays(live.today, 1));
 	const next = $derived(
 		[
@@ -35,7 +35,7 @@
 </script>
 
 {#if next.length}
-	<AmbientTap {integration} class="grid max-w-[22rem] gap-2">
+	<AmbientTap {connection} class="grid max-w-[22rem] gap-2">
 		{#each next as { e, day } (e.id)}
 			<div class="flex min-w-0 items-center justify-end gap-3">
 				<div class="grid min-w-0 leading-tight">

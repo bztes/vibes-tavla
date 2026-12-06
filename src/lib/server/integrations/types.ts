@@ -1,6 +1,7 @@
-/** What the shared server code needs from each integration type; collected in `./index`. */
+/** What the shared server code needs from each integration; collected in `./index`. */
+import type { IntegrationId } from '#lib/integrations/types.js';
 
-/** Where the media proxy (`/media/<integration>/<kind>/<item>`) fetches an item from. */
+/** Where the media proxy (`/media/<connection>/<kind>/<item>`) fetches an item from. */
 export interface MediaTarget {
 	url: URL;
 	headers?: Record<string, string>;
@@ -10,14 +11,18 @@ export interface MediaTarget {
 	cache?: string;
 }
 
+/** The media a connection serves, by kind and item; none or undefined: 404. */
+export type Media = (
+	config: Record<string, string>,
+	kind: string,
+	item: string,
+	url: URL
+) => MediaTarget | undefined;
+
+/** The server side of an integration; every part is optional. */
 export interface ServerIntegration {
-	/** Checks a configuration before it is saved: a message, or a ServiceError with what is wrong. */
-	test(config: Record<string, string>): Promise<string>;
-	/** The media an integration serves; none or undefined: 404. */
-	media?(
-		config: Record<string, string>,
-		kind: string,
-		item: string,
-		url: URL
-	): MediaTarget | undefined;
+	/** the integration this implements, the name of its folder */
+	id: IntegrationId;
+	/** the media it serves through `/media/<connection>/<kind>/<item>` */
+	media?: Media;
 }

@@ -1,19 +1,19 @@
 <!-- Home screen: what is left of today, or the next day with events. -->
 <script lang="ts">
-	import type { IntegrationInfo } from '../types';
+	import type { ConnectionInfo } from '../types';
 	import HomeTile from '#lib/components/dash/HomeTile.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import { liveCalendar } from './live.svelte';
 	import { relativeDay, spanLabel } from './types';
 
-	let { integration }: { integration: IntegrationInfo } = $props();
+	let { connection }: { connection: ConnectionInfo } = $props();
 
-	const live = liveCalendar(() => integration.id);
+	const live = liveCalendar(() => connection.id);
 	const shown = $derived(live.rest.slice(0, 3));
 	const color = live.color;
 </script>
 
-<HomeTile {integration}>
+<HomeTile {connection}>
 	{#snippet badge()}
 		{#if live.todays.length}
 			<Badge tone="primary">{live.todays.length} today</Badge>

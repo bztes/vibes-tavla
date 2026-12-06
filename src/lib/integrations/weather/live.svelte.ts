@@ -1,4 +1,4 @@
-import { getWeather } from '#lib/remote/weather.remote.js';
+import { getWeather } from './weather.remote';
 import { poll } from '../poll.svelte.js';
 import { condition } from './codes';
 
@@ -6,11 +6,11 @@ import { condition } from './codes';
 const POLL_MS = 15 * 60_000;
 
 /**
- * The forecast of an integration, kept fresh, with the weather now and today's.
+ * The forecast of a connection, kept fresh, with the weather now and today's.
  * Call it in a component's script.
  */
-export function liveWeather(integration: () => string) {
-	const weather = $derived(getWeather(integration()));
+export function liveWeather(connection: () => string) {
+	const weather = $derived(getWeather(connection()));
 	poll(() => weather, POLL_MS);
 
 	const w = $derived(weather.current);

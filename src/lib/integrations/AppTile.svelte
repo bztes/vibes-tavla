@@ -1,16 +1,16 @@
-<!-- The home screen tile of an integration: its own Tile, or just icon and name. -->
+<!-- The home screen tile of a connection: its own Tile, or just icon and name. -->
 <script lang="ts">
 	import HomeTile from '#lib/components/dash/HomeTile.svelte';
-	import type { IntegrationInfo } from './types';
+	import type { ConnectionInfo } from './types';
 	import { partsOf } from './registry';
 
-	let { integration }: { integration: IntegrationInfo } = $props();
+	let { connection }: { connection: ConnectionInfo } = $props();
 
-	const Tile = $derived(partsOf(integration.provider)?.Tile);
+	const Tile = $derived(partsOf(connection.integration)?.Tile);
 </script>
 
 {#if Tile}
-	<Tile {integration} />
+	<Tile {connection} />
 {:else}
-	<HomeTile {integration} />
+	<HomeTile {connection} />
 {/if}

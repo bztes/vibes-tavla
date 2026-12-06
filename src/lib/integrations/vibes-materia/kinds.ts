@@ -13,7 +13,7 @@ import {
 	Plug,
 	Thermometer
 } from '@lucide/svelte';
-import type { DeviceKind, Endpoint } from './matter';
+import type { DeviceKind, Endpoint } from './types';
 
 export function kindIcon(kind: DeviceKind, ep: Endpoint): Component {
 	switch (kind) {

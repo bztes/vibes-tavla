@@ -1,13 +1,13 @@
 /**
- * The music player of this tablet. One `<audio>` (PlayerAudio, in the dashboard layout) plays it,
+ * The music player of this tablet. One `<audio>` (its Services, in the dashboard layout) plays it,
  * so music keeps going while another view is open.
  */
-import { scrobble } from '#lib/remote/subsonic.remote.js';
+import { scrobble } from './subsonic.remote';
 import { screen } from '#lib/screen.svelte.js';
 import { coverUrl, streamUrl, type Song } from './types';
 
 class Player {
-	integration = $state<string | null>(null);
+	connection = $state<string | null>(null);
 	queue = $state<Song[]>([]);
 	index = $state(-1);
 	playing = $state(false);
@@ -18,18 +18,18 @@ class Player {
 
 	current = $derived(this.queue[this.index] as Song | undefined);
 	src = $derived(
-		this.integration && this.current ? streamUrl(this.integration, this.current.id) : undefined
+		this.connection && this.current ? streamUrl(this.connection, this.current.id) : undefined
 	);
 	cover = $derived(
-		this.integration ? coverUrl(this.integration, this.current?.coverArt, 600) : undefined
+		this.connection ? coverUrl(this.connection, this.current?.coverArt, 600) : undefined
 	);
 
 	/** songs heard to the half were submitted to the server's history */
 	#submitted = new Set<string>();
 
-	play(integration: string, songs: Song[], start = 0) {
+	play(connection: string, songs: Song[], start = 0) {
 		if (!songs.length) return;
-		this.integration = integration;
+		this.connection = connection;
 		this.queue = songs;
 		this.go(start);
 	}
@@ -43,8 +43,8 @@ class Player {
 		this.time = 0;
 		this.playing = true;
 		const song = this.queue[index];
-		if (this.integration)
-			void scrobble({ integration: this.integration, song: song.id, submission: false }).catch(
+		if (this.connection)
+			void scrobble({ connection: this.connection, song: song.id, submission: false }).catch(
 				() => {}
 			);
 	}
@@ -79,7 +79,7 @@ class Player {
 		this.playing = false;
 		this.queue = [];
 		this.index = -1;
-		this.integration = null;
+		this.connection = null;
 	}
 
 	/** from the audio element; the shown time stands still while the screen is off */
@@ -88,9 +88,9 @@ class Player {
 		const song = this.current;
 		const total = this.duration || song?.duration || 0;
 		const key = `${this.index}:${song?.id}`;
-		if (song && this.integration && total && time > total / 2 && !this.#submitted.has(key)) {
+		if (song && this.connection && total && time > total / 2 && !this.#submitted.has(key)) {
 			this.#submitted.add(key);
-			void scrobble({ integration: this.integration, song: song.id, submission: true }).catch(
+			void scrobble({ connection: this.connection, song: song.id, submission: true }).catch(
 				() => {}
 			);
 		}

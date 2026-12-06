@@ -27,3 +27,6 @@ vite.config.ts.timestamp-*
 
 # App data (sqlite)
 /data
+
+# Installed plugins
+/src/lib/plugins/

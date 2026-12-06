@@ -1,7 +1,7 @@
 <!--
 	The ambient screen, over everything but the black screen: a slideshow of the photos the
-	integrations offer (the pinned albums of Immich), the clock, and the
-	glances of the integrations. A tap on a glance does what it says (see <AmbientTap>); a tap
+	connections offer (the pinned albums of Immich), the clock, and the
+	glances of the connections. A tap on a glance does what it says (see <AmbientTap>); a tap
 	elsewhere or a key closes it, onto the home screen (the layout puts it behind the ambient screen
 	a few seconds after it opened).
 -->
@@ -11,20 +11,20 @@
 	import { ambient } from '#lib/ambient.svelte.js';
 	import { screen } from '#lib/screen.svelte.js';
 	import { partsOf } from '#lib/integrations/registry.js';
-	import type { IntegrationInfo } from '#lib/integrations/types.js';
+	import type { ConnectionInfo } from '#lib/integrations/types.js';
 	import Slideshow from './Slideshow.svelte';
 
-	let { integrations }: { integrations: IntegrationInfo[] } = $props();
+	let { connections }: { connections: ConnectionInfo[] } = $props();
 
 	const photos = $derived(
-		integrations.flatMap(
-			(integration) => partsOf(integration.provider)?.ambientPhotos?.(integration) ?? []
+		connections.flatMap(
+			(connection) => partsOf(connection.integration)?.ambientPhotos?.(connection) ?? []
 		)
 	);
 	const glances = $derived(
-		integrations.flatMap((integration) => {
-			const Glance = partsOf(integration.provider)?.Glance;
-			return Glance ? [{ integration, Glance }] : [];
+		connections.flatMap((connection) => {
+			const Glance = partsOf(connection.integration)?.Glance;
+			return Glance ? [{ connection, Glance }] : [];
 		})
 	);
 </script>
@@ -59,8 +59,8 @@
 				<p class="mt-1 text-xl text-white/85 md:text-2xl">{clock.date}</p>
 			</div>
 			<div class="flex shrink-0 flex-col items-end gap-4 drop-shadow-lg">
-				{#each glances as { integration, Glance } (integration.id)}
-					<svelte:boundary><Glance {integration} />{#snippet failed()}{/snippet}</svelte:boundary>
+				{#each glances as { connection, Glance } (connection.id)}
+					<svelte:boundary><Glance {connection} />{#snippet failed()}{/snippet}</svelte:boundary>
 				{/each}
 			</div>
 		</div>

@@ -1,16 +1,16 @@
 <!-- Home screen: how many devices are on, and the active scene. -->
 <script lang="ts">
 	import { poll } from '../poll.svelte.js';
-	import { getHubState } from '#lib/remote/vibes-materia.remote.js';
-	import type { IntegrationInfo } from '../types';
+	import { getHubState } from './vibes-materia.remote';
+	import type { ConnectionInfo } from '../types';
 	import HomeTile from '#lib/components/dash/HomeTile.svelte';
 
-	let { integration }: { integration: IntegrationInfo } = $props();
+	let { connection }: { connection: ConnectionInfo } = $props();
 
 	/** Slower than the hub view: the tile only needs a rough picture. */
 	const POLL_MS = 15_000;
 
-	const hub = $derived(getHubState(integration.id));
+	const hub = $derived(getHubState(connection.id));
 
 	poll(() => hub, POLL_MS);
 
@@ -22,7 +22,7 @@
 	const scene = $derived(state?.scenes.find((s) => s.active));
 </script>
 
-<HomeTile {integration}>
+<HomeTile {connection}>
 	{#if state}
 		<span class="text-4xl font-semibold tracking-tight tabular-nums md:text-5xl">{on}</span>
 		<span class="truncate text-sm text-muted">

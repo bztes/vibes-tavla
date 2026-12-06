@@ -1,5 +1,14 @@
-import type { Integration } from '../registry';
-import View from './HubView.svelte';
+import { register } from '../register';
+import View from './View.svelte';
+import Settings from './Settings.svelte';
 import Tile from './Tile.svelte';
 
-export default { provider: 'vibes-materia', View, Tile } satisfies Integration;
+register({
+	id: 'vibes-materia',
+	label: 'Vibes Materia',
+	description: 'Lights, plugs, climate, blinds, sensors and scenes of a Matter hub.',
+	icon: 'house',
+	Settings,
+	View,
+	Tile
+});

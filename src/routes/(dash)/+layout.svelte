@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { listIntegrations } from '#lib/remote/integrations.remote.js';
+	import { listConnections } from '#lib/remote/connections.remote.js';
 	import { getDeviceSettings } from '#lib/remote/settings.remote.js';
 	import { offerAppUpdate } from '#lib/app-update.js';
 	import { screen } from '#lib/screen.svelte.js';
@@ -9,24 +9,24 @@
 	import Ambient from '#lib/components/dash/Ambient.svelte';
 	import HomeScreen from '#lib/components/dash/HomeScreen.svelte';
 	import ScreenOff from '#lib/components/dash/ScreenOff.svelte';
-	import IntegrationView from '#lib/integrations/IntegrationView.svelte';
+	import ConnectionView from '#lib/integrations/ConnectionView.svelte';
 	import { SERVICES } from '#lib/integrations/registry.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
-	const integrations = $derived(await listIntegrations());
+	const connections = $derived(await listConnections());
 	const { ambientAfter, screenOffAfter } = $derived(await getDeviceSettings());
 
 	const onSettings = $derived(page.route.id?.startsWith('/(dash)/settings') ?? false);
 	const requestedId = $derived(page.params.id);
-	const active = $derived(onSettings ? undefined : integrations.find((a) => a.id === requestedId));
+	const active = $derived(onSettings ? undefined : connections.find((a) => a.id === requestedId));
 	const onHome = $derived(!onSettings && !active);
 
 	// back from an app is the home screen, and the app stays as it was (album, tab, scrolled to):
 	// apps opened since the tablet was last idle stay mounted, out of sight
 	let kept = $state<string[]>([]);
-	const mounted = $derived(integrations.filter((i) => i.id === active?.id || kept.includes(i.id)));
+	const mounted = $derived(connections.filter((i) => i.id === active?.id || kept.includes(i.id)));
 	$effect(() => {
 		if (active && !kept.includes(active.id)) kept.push(active.id);
 	});
@@ -93,26 +93,26 @@
 		screen.dark && '[content-visibility:hidden]'
 	]}
 >
-	{#each mounted as integration (integration.id)}
-		{@const shown = integration.id === active?.id}
+	{#each mounted as connection (connection.id)}
+		{@const shown = connection.id === active?.id}
 		<div
 			class={['absolute inset-0', !shown && 'pointer-events-none [content-visibility:hidden]']}
 			inert={!shown}
 		>
-			<IntegrationView {integration} shown={shown && !ambient.open} />
+			<ConnectionView {connection} shown={shown && !ambient.open} />
 		</div>
 	{/each}
 	{#if onHome}
-		<HomeScreen {integrations} />
+		<HomeScreen {connections} />
 	{/if}
 
 	{@render children()}
 </div>
 
-{#each SERVICES as { provider, Services } (provider)}
-	<Services integrations={integrations.filter((i) => i.provider === provider)} />
+{#each SERVICES as { integration, Services } (integration)}
+	<Services connections={connections.filter((i) => i.integration === integration)} />
 {/each}
 
-<Ambient {integrations} />
+<Ambient {connections} />
 
 <ScreenOff />

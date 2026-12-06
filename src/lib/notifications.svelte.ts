@@ -2,11 +2,11 @@
  * The notification (toast) service of the app. <Toaster> in the root layout shows the toasts.
  *
  * - Pages and app chrome use `toast.*`.
- * - Integrations use `notifier(integration)`: its toasts carry the integration's name and icon,
+ * - Connections use `notifier(connection)`: its toasts carry the connection's name and icon,
  *   and their keys are scoped to it.
  *
  * ```ts
- * const notify = notifier(integration);
+ * const notify = notifier(connection);
  * notify.error(`${tile.name}: that did not work`, e, { key: tile.key });
  * notify.success('Scene started', undefined, { action: { label: 'Undo', run: undo } });
  * await notify.promise(activateScene(…), { loading: 'Starting…', success: 'Done', error: 'Failed' });
@@ -24,7 +24,7 @@ export interface ToastAction {
 	run: () => unknown;
 }
 
-/** Who sent a toast. An `IntegrationInfo` fits. */
+/** Who sent a toast. A `ConnectionInfo` fits. */
 export interface ToastSource {
 	id?: string;
 	name: string;
@@ -220,7 +220,7 @@ export interface Notifier {
 	promise<T>(p: Promise<T>, messages: PromiseMessages<T>, extra?: Extra): Promise<T>;
 }
 
-/** Toasts sent on behalf of `source`; keys are scoped to it so integrations do not collide. */
+/** Toasts sent on behalf of `source`; keys are scoped to it so connections do not collide. */
 export function notifier(source?: ToastSource): Notifier {
 	const scope = source ? `${source.id ?? source.name}:` : '';
 	const send = (o: ToastOptions) =>

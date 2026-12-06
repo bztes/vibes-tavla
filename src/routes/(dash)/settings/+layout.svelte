@@ -25,7 +25,7 @@
 	const sections = $derived([
 		{ href: resolve('/(dash)/settings'), label: 'Appearance', icon: Palette },
 		{ href: resolve('/(dash)/settings/account'), label: 'Account', icon: CircleUser },
-		{ href: resolve('/(dash)/settings/integrations'), label: 'Integrations', icon: Blocks },
+		{ href: resolve('/(dash)/settings/connections'), label: 'Connections', icon: Blocks },
 		{ href: resolve('/(dash)/settings/devices'), label: 'Devices', icon: Tablet },
 		...(me.role === 'admin'
 			? [{ href: resolve('/(dash)/settings/users'), label: 'Users', icon: Users }]
