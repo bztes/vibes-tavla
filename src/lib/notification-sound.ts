@@ -4,7 +4,7 @@
  */
 import type { ToastTone } from './notifications.svelte.js';
 
-type Note = [freq: number, at: number, length: number];
+export type Note = [freq: number, at: number, length: number];
 
 const chimes: Record<Exclude<ToastTone, 'loading'>, { notes: Note[]; wave: OscillatorType }> = {
 	success: {
@@ -52,13 +52,18 @@ if (typeof window !== 'undefined') context();
 
 export function playToastSound(tone: ToastTone) {
 	if (tone === 'loading') return;
-	const ac = context();
-	if (!ac || ac.state !== 'running') return;
 	const now = performance.now();
 	if (now - last < MIN_GAP_MS) return;
-	last = now;
+	if (playNotes(chimes[tone].notes, chimes[tone].wave, VOLUME)) last = now;
+}
 
-	const { notes, wave } = chimes[tone];
+/**
+ * Plays notes (frequency, start and length in seconds) right away, e.g. an alarm's beeps.
+ * False while the browser does not allow sound yet (nobody touched the page since it loaded).
+ */
+export function playNotes(notes: Note[], wave: OscillatorType, volume: number): boolean {
+	const ac = context();
+	if (!ac || ac.state !== 'running') return false;
 	const t0 = ac.currentTime;
 	for (const [freq, at, length] of notes) {
 		const osc = ac.createOscillator();
@@ -66,10 +71,11 @@ export function playToastSound(tone: ToastTone) {
 		osc.type = wave;
 		osc.frequency.value = freq;
 		gain.gain.setValueAtTime(0, t0 + at);
-		gain.gain.linearRampToValueAtTime(VOLUME, t0 + at + 0.01);
+		gain.gain.linearRampToValueAtTime(volume, t0 + at + 0.01);
 		gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + length);
 		osc.connect(gain).connect(ac.destination);
 		osc.start(t0 + at);
 		osc.stop(t0 + at + length + 0.05);
 	}
+	return true;
 }

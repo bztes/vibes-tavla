@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
 import {
+	AlarmClock,
 	BookOpen,
 	Bot,
 	Calendar,
@@ -30,6 +31,7 @@ import {
 	ShoppingCart,
 	Sprout,
 	Thermometer,
+	Timer,
 	Tv,
 	Wrench,
 	Zap
@@ -59,6 +61,8 @@ export const ICONS = {
 	shield: { label: 'Security', icon: Shield },
 	printer: { label: 'Printer', icon: Printer },
 	calendar: { label: 'Calendar', icon: Calendar },
+	timer: { label: 'Timer', icon: Timer },
+	alarm: { label: 'Alarm', icon: AlarmClock },
 	mail: { label: 'Mail', icon: Mail },
 	chat: { label: 'Chat', icon: MessageSquare },
 	bot: { label: 'Assistant', icon: Bot },

@@ -6,7 +6,7 @@
 	import { ChevronLeft, ChevronRight, CloudOff, MapPin, RotateCw } from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
-	import { timeLabel } from '#lib/clock.svelte.js';
+	import { firstWeekday, timeLabel } from '#lib/clock.svelte.js';
 	import { errorMessage } from '#lib/notifications.svelte.js';
 	import type { ConnectionInfo } from '../types';
 	import { liveCalendar } from './live.svelte';
@@ -33,18 +33,7 @@
 	/** events a day of the month shows before "+n" */
 	const PER_DAY = 3;
 
-	/** the first day of the week in the tablet's locale: 1 Monday … 7 Sunday */
-	const firstWeekday = (() => {
-		try {
-			const locale = new Intl.Locale(navigator.language) as Intl.Locale & {
-				getWeekInfo?: () => { firstDay: number };
-				weekInfo?: { firstDay: number };
-			};
-			return (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1;
-		} catch {
-			return 1;
-		}
-	})();
+	const firstDay = firstWeekday();
 
 	/** the picked day; today until one is tapped */
 	let picked = $state<string>();
@@ -62,7 +51,7 @@
 	/** the weeks of the month shown, each seven YYYY-MM-DD */
 	const weeks = $derived.by(() => {
 		const start = new Date(dayStart(shownMonth));
-		const lead = (start.getDay() - (firstWeekday % 7) + 7) % 7;
+		const lead = (start.getDay() - firstDay + 7) % 7;
 		let d = addDays(shownMonth, -lead);
 		const next = addMonths(shownMonth, 1);
 		const rows: string[][] = [];
