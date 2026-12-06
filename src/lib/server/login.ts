@@ -1,7 +1,7 @@
 /**
  * User logins, built like the one of vibes-dockit: password, then an optional second factor
- * (TOTP or recovery code). All users can do the same; settings still need the admin PIN
- * on top (see `auth.ts`).
+ * (TOTP or recovery code). All users can do the same; settings also need the user's own
+ * PIN on top (see `auth.ts`).
  */
 import { randomBytes } from 'node:crypto';
 import { error, redirect } from '@sveltejs/kit';
@@ -202,8 +202,8 @@ export function requireUser(): SessionUser {
 }
 
 /** Managing users needs the admin role (and, like every setting, the unlocked PIN). */
-export function requireRoleAdmin(): SessionUser {
+export function requireRoleAdmin(message = 'Only admins can manage users'): SessionUser {
 	const me = requireUser();
-	if (me.role !== 'admin') error(403, 'Only admins can manage users');
+	if (me.role !== 'admin') error(403, message);
 	return me;
 }

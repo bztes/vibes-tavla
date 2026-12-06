@@ -5,7 +5,7 @@
 import * as v from 'valibot';
 import { error } from '@sveltejs/kit';
 import { command, getRequestEvent, query } from '$app/server';
-import { requireAdmin } from '#lib/server/auth.js';
+import { settingsScope } from '#lib/server/auth.js';
 import {
 	currentDevice,
 	forgetDevice as forget,
@@ -16,28 +16,21 @@ import {
 	type UserDeviceKey,
 	type UserDevicePatch
 } from '#lib/server/device.js';
-import { requireUser } from '#lib/server/login.js';
 import { AMBIENT_AFTER, SCHEME_IDS, SCREEN_OFF_AFTER, THEMES } from '#lib/types.js';
 import { getAdminState } from './auth.remote.js';
 import { getDeviceSettings } from './settings.remote.js';
+import { getVisibility } from './visibility.remote.js';
 
 const key = { userId: v.string(), deviceId: v.string() };
 
-/** Whose settings this request may see: undefined = everyone's (admin). */
-function scope() {
-	const me = requireUser();
-	requireAdmin();
-	return me.role === 'admin' ? undefined : me.id;
-}
-
 /** Turns away the settings of other users (admins may change everyone's). */
 function guard(k: UserDeviceKey) {
-	const own = scope();
+	const { own } = settingsScope();
 	if (own && k.userId !== own) error(404, 'Device not found');
 }
 
 export const getDevices = query(async () => {
-	const own = scope();
+	const { own } = settingsScope();
 	const here = getRequestEvent().locals.device?.deviceId;
 	const now = Date.now();
 	return (await listDevices(own)).map(({ unlockedUntil, ...d }) => ({
@@ -66,9 +59,10 @@ export const renameDevice = command(
 		name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(60))
 	}),
 	async ({ deviceId, name }) => {
-		if (scope()) error(403, 'Only admins can rename devices');
+		if (settingsScope().own) error(403, 'Only admins can rename devices');
 		await rename(deviceId, name);
 		void getDevices().refresh();
+		void getVisibility().refresh();
 	}
 );
 
@@ -91,4 +85,6 @@ export const forgetDevice = command(v.object(key), async (k) => {
 	guard(k);
 	await forget(k);
 	void getDevices().refresh();
+	// the device columns on the connections page
+	void getVisibility().refresh();
 });

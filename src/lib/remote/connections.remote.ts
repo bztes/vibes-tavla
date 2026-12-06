@@ -1,41 +1,52 @@
 import * as v from 'valibot';
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { command, query } from '$app/server';
 import { db } from '#lib/server/db/index.js';
-import { connection } from '#lib/server/db/schema.js';
+import { connection, userDeviceConnection } from '#lib/server/db/schema.js';
 import { requireAdmin } from '#lib/server/auth.js';
+import { connectionsChanged, dockOrder, requireEditable } from '#lib/server/connections.js';
+import { requireRoleAdmin } from '#lib/server/login.js';
+import { currentDevice } from '#lib/server/device.js';
+import { shownOn } from '#lib/server/visibility.js';
 import type { ConnectionInfo } from '#lib/integrations/types.js';
+import { getVisibility } from './visibility.remote.js';
 
-/** All connections in dock order. Public: every tablet needs them; no settings in here. */
-export const listConnections = query(
-	async (): Promise<ConnectionInfo[]> =>
-		await db
-			.select({
-				id: connection.id,
-				integration: connection.integration,
-				name: connection.name,
-				icon: connection.icon
-			})
-			.from(connection)
-			.orderBy(asc(connection.sort), asc(connection.createdAt))
+/** The connections the logged-in user sees on this device, in dock order; no settings in here. */
+export const listConnections = query(async (): Promise<ConnectionInfo[]> => {
+	return db
+		.select({
+			id: connection.id,
+			integration: connection.integration,
+			name: connection.name,
+			icon: connection.icon
+		})
+		.from(connection)
+		.innerJoin(userDeviceConnection, shownOn(currentDevice()))
+		.orderBy(...dockOrder);
+});
+
+/** Whether there are connections at all, shown here or not: for the empty home screen. */
+export const hasConnections = query(
+	async () => !!(await db.select({ id: connection.id }).from(connection).limit(1)).length
 );
 
 export const deleteConnection = command(v.string(), async (id) => {
-	requireAdmin();
+	await requireEditable(id);
 	await db.delete(connection).where(eq(connection.id, id));
-	void listConnections().refresh();
+	connectionsChanged();
 });
 
-/** Moves a connection one place up or down in the dock. */
+/** Moves a connection one place up or down in the dock; admins only, as the order is everyone's. */
 export const moveConnection = command(
 	v.object({ id: v.string(), direction: v.picklist(['up', 'down']) }),
 	async ({ id, direction }) => {
+		requireRoleAdmin('Only admins can change the order');
 		requireAdmin();
 		const ids = (
 			await db
 				.select({ id: connection.id })
 				.from(connection)
-				.orderBy(asc(connection.sort), asc(connection.createdAt))
+				.orderBy(...dockOrder)
 		).map((a) => a.id);
 		const from = ids.indexOf(id);
 		const to = from + (direction === 'up' ? -1 : 1);
@@ -46,6 +57,8 @@ export const moveConnection = command(
 				await tx.update(connection).set({ sort }).where(eq(connection.id, rowId));
 			}
 		});
+		// the order changes, not whether there are any
 		void listConnections().refresh();
+		void getVisibility().refresh();
 	}
 );

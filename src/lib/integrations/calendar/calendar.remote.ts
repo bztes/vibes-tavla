@@ -4,7 +4,7 @@ import { calendarOf, checkCalendarConnection, type CalendarConfig } from './inde
 import { service } from '#lib/server/integrations/http.js';
 import {
 	SettingsBase,
-	getSettings,
+	ownSettings,
 	setSettings,
 	keepSecret
 } from '#lib/server/integrations/settings.js';
@@ -20,8 +20,7 @@ export const getCalendar = query(v.string(), async (connection) =>
 
 /** The settings for the form; the password stays here. */
 export const getCalendarSettings = query(v.string(), async (id) => {
-	requireAdmin();
-	const { name, icon, config } = await getSettings<CalendarConfig>(id, 'calendar');
+	const { name, icon, config } = await ownSettings<CalendarConfig>(id, 'calendar');
 	return { name, icon, url: config.url, user: config.user, passwordSet: !!config.password };
 });
 

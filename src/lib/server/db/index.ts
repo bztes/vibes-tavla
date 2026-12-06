@@ -23,6 +23,9 @@ const client = createClient({ url: `file:${dbFile}` });
 
 export const db = drizzle(client, { schema });
 
+/** A transaction of `db`, for helpers that also run inside one. */
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 let migrated: Promise<void> | undefined;
 
 /** Creates/updates all tables. */

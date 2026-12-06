@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
 	import { clock } from '#lib/clock.svelte.js';
-	import { Blocks, Images, SlidersVertical } from '@lucide/svelte';
+	import { Blocks, EyeOff, Images, SlidersVertical } from '@lucide/svelte';
+	import { hasConnections } from '#lib/remote/connections.remote.js';
 	import { ambient } from '#lib/ambient.svelte.js';
 	import { setShown } from '#lib/shown.svelte.js';
 	import { resolve } from '$app/paths';
@@ -53,6 +54,14 @@
 			{#each connections as i (i.id)}
 				<AppTile connection={i} />
 			{/each}
+		</div>
+	{:else if await hasConnections()}
+		<div class="grid h-80 place-items-center">
+			<EmptyState icon={EyeOff} title="Nothing shown here">
+				<Button variant="primary" href={resolve('/(dash)/settings/connections')}>
+					Choose connections
+				</Button>
+			</EmptyState>
 		</div>
 	{:else}
 		<div class="grid h-80 place-items-center">

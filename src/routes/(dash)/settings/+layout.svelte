@@ -82,7 +82,7 @@
 			</a>
 		</nav>
 		<main class="min-h-0 min-w-0 flex-1 scrollbar-thin overflow-y-auto">
-			<div class="mx-auto grid max-w-3xl gap-6 px-4 pt-6 pb-16 md:px-8 md:pt-8">
+			<div class="grid gap-6 px-4 pt-6 pb-16 md:px-8 md:pt-8">
 				{@render children()}
 			</div>
 		</main>

@@ -26,3 +26,5 @@ export const address = (label: string) =>
 		v.nonEmpty(`Enter the ${label}`),
 		v.regex(/^https?:\/\/[^\s/]+/i, `The ${label} has to start with http:// or https://`)
 	);
+
+export const pin = v.pipe(v.string(), v.regex(/^\d{4,8}$/, 'Use 4 to 8 digits'));

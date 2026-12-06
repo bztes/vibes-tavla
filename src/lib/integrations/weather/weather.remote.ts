@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { command, query } from '$app/server';
 import { checkWeatherConnection, weatherOf, type WeatherConfig } from './index.server';
-import { SettingsBase, getSettings, setSettings } from '#lib/server/integrations/settings.js';
+import { SettingsBase, ownSettings, setSettings } from '#lib/server/integrations/settings.js';
 import { text } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
 import { service } from '#lib/server/integrations/http.js';
@@ -15,8 +15,7 @@ export const getWeather = query(v.string(), async (connection) =>
 
 /** The settings for the form. */
 export const getWeatherSettings = query(v.string(), async (id) => {
-	requireAdmin();
-	const { name, icon, config } = await getSettings<WeatherConfig>(id, 'weather');
+	const { name, icon, config } = await ownSettings<WeatherConfig>(id, 'weather');
 	return { name, icon, location: config.location, units: config.units };
 });
 

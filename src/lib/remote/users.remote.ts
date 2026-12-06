@@ -1,14 +1,14 @@
 /** User management: admins only, and like every setting only while the PIN is unlocked. */
 import * as v from 'valibot';
 import { error, invalid } from '@sveltejs/kit';
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { command, form, query } from '$app/server';
 import { db } from '#lib/server/db/index.js';
 import { session, user } from '#lib/server/db/schema.js';
-import { requireAdmin } from '#lib/server/auth.js';
+import { lock, requireAdmin, setPin } from '#lib/server/auth.js';
 import { hashPassword, requireRoleAdmin } from '#lib/server/login.js';
 import { removeTotp, usersWithTotp } from '#lib/server/totp.js';
-import { password, username } from '#lib/server/validation.js';
+import { password, pin, username } from '#lib/server/validation.js';
 
 const role = v.picklist(['admin', 'user']);
 
@@ -22,7 +22,13 @@ export const listUsers = query(async () => {
 	guard();
 	const [users, withTotp] = await Promise.all([
 		db
-			.select({ id: user.id, username: user.username, role: user.role, createdAt: user.createdAt })
+			.select({
+				id: user.id,
+				username: user.username,
+				role: user.role,
+				pinSet: sql<boolean>`${user.pinHash} is not null`.mapWith(Boolean),
+				createdAt: user.createdAt
+			})
 			.from(user)
 			.orderBy(asc(user.createdAt)),
 		usersWithTotp()
@@ -87,3 +93,20 @@ export const resetMfa = command(v.string(), async (id) => {
 	await db.delete(session).where(and(eq(session.userId, id), eq(session.stage, 'mfa')));
 	void listUsers().refresh();
 });
+
+/** Replaces the PIN of another user (null removes it) and locks settings on their devices. */
+async function replacePin(id: string, value: string | null) {
+	const me = guard();
+	if (id === me.id) error(400, 'Change your own PIN under Settings → PIN and security');
+	await setPin(value, id);
+	await lock(true, id);
+	void listUsers().refresh();
+}
+
+/** For a forgotten PIN: removes it; they choose a new one. */
+export const resetPin = command(v.string(), (id) => replacePin(id, null));
+
+/** Sets a new PIN for a user. */
+export const setUserPin = command(v.object({ id: v.string(), pin }), (data) =>
+	replacePin(data.id, data.pin)
+);

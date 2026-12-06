@@ -106,11 +106,11 @@ export async function updateDevice(key: UserDeviceKey, patch: UserDevicePatch) {
 	if (isCurrent(key)) getRequestEvent().locals.device = row;
 }
 
-/** Changes the settings of every user on every device (lock everywhere …). */
-export async function updateAllDevices(patch: UserDevicePatch) {
-	await db.update(userDevice).set(patch);
+/** Changes the settings of a user on every device (lock everywhere …). */
+export async function updateAllDevices(patch: UserDevicePatch, userId: string) {
+	await db.update(userDevice).set(patch).where(eq(userDevice.userId, userId));
 	const { locals } = getRequestEvent();
-	if (locals.device) locals.device = { ...locals.device, ...patch };
+	if (locals.device?.userId === userId) locals.device = { ...locals.device, ...patch };
 }
 
 /** Users on devices, most recently used first; all or those of one user. */

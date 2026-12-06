@@ -12,7 +12,7 @@ import {
 	timersOf
 } from './index.server';
 import { MAX_DURATION, type TimersConfig } from './types';
-import { SettingsBase, getSettings, setSettings } from '#lib/server/integrations/settings.js';
+import { SettingsBase, ownSettings, setSettings } from '#lib/server/integrations/settings.js';
 import { text } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
 
@@ -90,8 +90,7 @@ export const alarmAct = command(
 // ---- settings ----
 
 export const getTimersSettings = query(v.string(), async (id) => {
-	requireAdmin();
-	const { name, icon } = await getSettings(id, 'timers');
+	const { name, icon } = await ownSettings(id, 'timers');
 	return { name, icon, ...(await configOf(id)) };
 });
 

@@ -1,4 +1,12 @@
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+	type AnySQLiteColumn,
+	foreignKey,
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text
+} from 'drizzle-orm/sqlite-core';
 import {
 	DEVICE_DEFAULTS,
 	type AmbientAfter,
@@ -25,6 +33,8 @@ export const connection = sqliteTable('connection', {
 	name: text('name').notNull(),
 	/** key of an icon in `#lib/icons.ts` */
 	icon: text('icon').notNull().default('globe'),
+	/** who added it: they and admins change it; none once the user is gone (then only admins) */
+	ownerId: text('owner_id').references((): AnySQLiteColumn => user.id, { onDelete: 'set null' }),
 	/** position in the dock, ascending */
 	sort: integer('sort').notNull().default(0),
 	/** connection settings of the integration, secrets included: never sent to the browser */
@@ -37,19 +47,21 @@ export const connection = sqliteTable('connection', {
 	createdAt: createdAt()
 });
 
-/** Key/value settings (admin PIN hash, …). Values are JSON. */
+/** Key/value settings. Values are JSON. */
 export const setting = sqliteTable('setting', {
 	key: text('key').primaryKey(),
 	value: text('value').notNull()
 });
 
-/** A login for the dashboard. Admins manage users; settings still need the admin PIN. */
+/** A login for the dashboard. Admins manage users; settings also need the user's own PIN. */
 export const user = sqliteTable('user', {
 	id: id(),
 	/** lower case */
 	username: text('username').notNull().unique(),
 	/** scrypt hash, see `hashSecret` */
 	passwordHash: text('password_hash').notNull(),
+	/** scrypt hash of the PIN that unlocks settings; null until the user chooses one */
+	pinHash: text('pin_hash'),
 	role: text('role', { enum: ['admin', 'user'] })
 		.notNull()
 		.default('user'),
@@ -98,7 +110,7 @@ export const userDevice = sqliteTable(
 		deviceId: text('device_id')
 			.notNull()
 			.references(() => device.id, { onDelete: 'cascade' }),
-		/** settings are unlocked with the admin PIN until then */
+		/** settings are unlocked with the user's PIN until then */
 		unlockedUntil: integer('unlocked_until', { mode: 'timestamp_ms' }),
 		// the settings, see `DeviceSettings`
 		ambientAfter: integer('ambient_after')
@@ -139,4 +151,24 @@ export const credential = sqliteTable(
 		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
 	},
 	(t) => [index('credential_user_type').on(t.userId, t.type)]
+);
+
+/** A connection a user sees on a device; without a row it is hidden there. */
+export const userDeviceConnection = sqliteTable(
+	'user_device_connection',
+	{
+		userId: text('user_id').notNull(),
+		deviceId: text('device_id').notNull(),
+		connectionId: text('connection_id')
+			.notNull()
+			.references(() => connection.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.userId, t.deviceId, t.connectionId] }),
+		foreignKey({
+			columns: [t.userId, t.deviceId],
+			foreignColumns: [userDevice.userId, userDevice.deviceId]
+		}).onDelete('cascade'),
+		index('user_device_connection_connection').on(t.connectionId)
+	]
 );

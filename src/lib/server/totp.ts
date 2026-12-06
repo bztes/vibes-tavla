@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { renderSVG } from 'uqr';
-import { db } from './db';
+import { db, type Tx } from './db';
 import { credential, type RecoveryData, type TotpData } from './db/schema';
 
 /** RFC 6238 TOTP: SHA-1, 6 digits, 30 s steps (what every authenticator app supports). */
@@ -104,7 +104,6 @@ export function generateRecoveryCodes() {
 
 // --- persistence ----------------------------------------------------------
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type CredentialType = (typeof credential.$inferSelect)['type'];
 
 const byType = (userId: string, type: CredentialType) =>

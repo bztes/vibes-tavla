@@ -12,14 +12,14 @@
 	const change = changePin.enhance(async (form) => {
 		if (!(await form.submit())) return;
 		if (!form.result?.success) return;
-		toast.success('PIN changed', 'Other devices have to enter the new PIN.');
+		toast.success('PIN changed', 'Your other devices have to enter the new PIN.');
 		form.element.reset();
 	});
 
 	async function lockAll() {
 		const ok = await confirm({
 			title: 'Lock settings everywhere?',
-			description: 'Every device, this one included, has to enter the PIN again.',
+			description: 'Every device you use, this one included, has to enter your PIN again.',
 			confirmLabel: 'Lock everywhere'
 		});
 		if (!ok) return;
@@ -36,7 +36,11 @@
 
 <h1 class="text-2xl font-bold tracking-tight">PIN and security</h1>
 
-<Card class="border border-line" title="Change PIN">
+<Card
+	class="border border-line"
+	title="Change PIN"
+	description="Your own PIN: everyone has one, and it unlocks only your settings."
+>
 	<form class="grid max-w-sm gap-4" {...change}>
 		<Field label="Current PIN" for="pin-current" issues={changePin.fields._current.issues()}>
 			<Input
@@ -77,7 +81,7 @@
 			<dd>the PIN pad waits 1 minute</dd>
 		</dl>
 		<div>
-			<Button variant="outline" onclick={lockAll}>Lock settings on every device</Button>
+			<Button variant="outline" onclick={lockAll}>Lock my settings on every device</Button>
 		</div>
 	</div>
 </Card>

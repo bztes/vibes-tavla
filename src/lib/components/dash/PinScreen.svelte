@@ -5,7 +5,7 @@
 	import { errorMessage } from '#lib/notifications.svelte.js';
 
 	interface Props {
-		/** false on the first start: the admin chooses the PIN */
+		/** false until the user chooses their PIN (new user, or reset by an admin) */
 		pinSet: boolean;
 	}
 
@@ -22,12 +22,12 @@
 	let shaking = $state(false);
 
 	const title = $derived(
-		pinSet ? 'Enter the admin PIN' : first === null ? 'Choose an admin PIN' : 'Repeat the PIN'
+		pinSet ? 'Enter your PIN' : first === null ? 'Choose your PIN' : 'Repeat the PIN'
 	);
 	const hint = $derived(
 		pinSet
 			? 'Settings stay unlocked for 15 minutes after the last change.'
-			: 'Use 4 to 8 digits. Anyone with this PIN can change the dashboard.'
+			: 'Use 4 to 8 digits. It unlocks your settings on every device.'
 	);
 
 	function fail(text: string) {

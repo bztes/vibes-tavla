@@ -3,7 +3,7 @@ import { command, query } from '$app/server';
 import { immichOf, checkImmichConnection, type ImmichConfig } from './index.server';
 import {
 	SettingsBase,
-	getSettings,
+	ownSettings,
 	setSettings,
 	keepSecret
 } from '#lib/server/integrations/settings.js';
@@ -88,8 +88,7 @@ export const checkPinned = command(
 
 /** The settings for the form; the API key stays here. */
 export const getImmichSettings = query(v.string(), async (id) => {
-	requireAdmin();
-	const { name, icon, config } = await getSettings<ImmichConfig>(id, 'immich');
+	const { name, icon, config } = await ownSettings<ImmichConfig>(id, 'immich');
 	return { name, icon, url: config.url, apiKeySet: !!config.apiKey };
 });
 

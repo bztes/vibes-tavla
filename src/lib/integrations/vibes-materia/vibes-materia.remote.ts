@@ -3,7 +3,7 @@ import { command, query } from '$app/server';
 import { materiaOf, checkMateriaConnection, type MateriaConfig } from './index.server';
 import {
 	SettingsBase,
-	getSettings,
+	ownSettings,
 	setSettings,
 	keepSecret
 } from '#lib/server/integrations/settings.js';
@@ -70,8 +70,7 @@ export const activateScene = command(
 
 /** The settings for the form; the password or device API token stays here. */
 export const getMateriaSettings = query(v.string(), async (id) => {
-	requireAdmin();
-	const { name, icon, config } = await getSettings<MateriaConfig>(id, 'vibes-materia');
+	const { name, icon, config } = await ownSettings<MateriaConfig>(id, 'vibes-materia');
 	return { name, icon, url: config.url, user: config.user ?? '', secretSet: !!config.secret };
 });
 

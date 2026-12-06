@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Lock, Trash2 } from '@lucide/svelte';
+	import { Lock, Tablet, Trash2 } from '@lucide/svelte';
 	import { getMe } from '#lib/remote/login.remote.js';
 	import {
 		forgetDevice,
@@ -11,7 +11,7 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
-	import Field from '#lib/components/ui/Field.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import { confirm } from '#lib/components/ui/confirm.svelte.js';
@@ -30,7 +30,15 @@
 	type Row = Awaited<ReturnType<typeof getDevices>>[number];
 
 	const me = $derived(await getMe());
-	const devices = $derived(await getDevices());
+	const all = $derived(await getDevices());
+
+	/** one group per device, a row in it for each user who logged in there; latest used first */
+	const devices = $derived(
+		[...Map.groupBy(all, (d) => d.deviceId).values()].map((users) => ({
+			...users[0],
+			users: users.toSorted((a, b) => a.username.localeCompare(b.username))
+		}))
+	);
 
 	const ambientOptions = AMBIENT_AFTER.map((s) => ({ value: String(s), label: afterLabel(s) }));
 	const screenOptions = SCREEN_OFF_AFTER.map((s) => ({ value: String(s), label: afterLabel(s) }));
@@ -71,7 +79,7 @@
 		);
 	}
 
-	function rename(d: Row, e: Event) {
+	function rename(d: { deviceId: string; name: string }, e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const name = input.value.trim();
 		if (!name || name === d.name) {
@@ -83,7 +91,7 @@
 
 	async function forget(d: Row) {
 		const ok = await confirm({
-			title: `Forget ${d.name}?`,
+			title: `Forget ${d.username} on ${d.name}?`,
 			description:
 				'Its settings go back to the defaults. If it is still in use, it shows up again with its next request.',
 			confirmLabel: 'Forget'
@@ -100,111 +108,167 @@
 
 <p class="-mt-3 text-sm text-muted">
 	{me.role === 'admin'
-		? 'Every tablet and browser, for each user who logged in there.'
+		? 'The tablets and browsers each user logged in on.'
 		: 'The tablets and browsers you logged in on.'}
 	Timers, theme, color scheme and PIN unlock are your own on each of them; the name is shared{me.role ===
 	'admin'
 		? ''
 		: ' and set by an admin'}.
 </p>
-{#each devices as d (`${d.deviceId}/${d.userId}`)}
-	<Card class="border border-line">
-		<div class="grid gap-4">
-			<div class="flex flex-wrap items-end gap-3">
-				{#if me.role === 'admin'}
-					<Field label="Name" for="name-{d.deviceId}-{d.userId}" class="min-w-48 flex-1">
-						<Input
-							id="name-{d.deviceId}-{d.userId}"
-							value={d.name}
-							maxlength={60}
-							onchange={(e: Event) => rename(d, e)}
-						/>
-					</Field>
-				{:else}
-					<h2 class="min-w-48 flex-1 self-center text-lg font-semibold">{d.name}</h2>
-				{/if}
-				<div class="flex gap-1">
-					{#if d.unlocked && !d.current}
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Lock settings"
-							title="Lock settings"
-							onclick={() =>
-								run(
-									lockDevice({ userId: d.userId, deviceId: d.deviceId }),
-									'Could not lock the device'
-								)}
-						>
-							<Lock />
-						</Button>
-					{/if}
-					{#if !d.current}
-						<Button
-							size="icon-sm"
-							variant="danger-ghost"
-							aria-label="Forget"
-							title="Forget"
-							onclick={() => forget(d)}
-						>
-							<Trash2 />
-						</Button>
-					{/if}
-				</div>
-			</div>
-			<div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-				{#if me.role === 'admin'}<span class="font-medium text-fg">{d.username}</span>{/if}
-				{#if d.current}<Badge tone="primary">You here</Badge>
-				{:else if d.thisDevice}<Badge>This device</Badge>{/if}
-				{#if d.unlocked}<Badge>Unlocked</Badge>{/if}
-				<span>last used {seen(d.lastSeenAt)}</span>
-			</div>
-			<div class="grid gap-4 sm:grid-cols-2">
-				<Field label="Ambient screen after" for="ambient-{d.deviceId}-{d.userId}">
-					<Select
-						id="ambient-{d.deviceId}-{d.userId}"
-						options={ambientOptions}
-						value={String(d.ambientAfter)}
-						onchange={(e: Event) =>
-							save(
-								d,
-								{ ambientAfter: Number(picked(e)) as AmbientAfter },
-								'Could not save the ambient screen setting'
-							)}
-					/>
-				</Field>
-				<Field label="Screen off after" for="screen-{d.deviceId}-{d.userId}">
-					<Select
-						id="screen-{d.deviceId}-{d.userId}"
-						options={screenOptions}
-						value={String(d.screenOffAfter)}
-						onchange={(e: Event) =>
-							save(
-								d,
-								{ screenOffAfter: Number(picked(e)) as ScreenOffAfter },
-								'Could not save the screen setting'
-							)}
-					/>
-				</Field>
-				<Field label="Theme" for="theme-{d.deviceId}-{d.userId}">
-					<Select
-						id="theme-{d.deviceId}-{d.userId}"
-						options={themeOptions}
-						value={d.theme}
-						onchange={(e: Event) =>
-							save(d, { theme: picked(e) as ThemeChoice }, 'Could not save the theme')}
-					/>
-				</Field>
-				<Field label="Color scheme" for="scheme-{d.deviceId}-{d.userId}">
-					<Select
-						id="scheme-{d.deviceId}-{d.userId}"
-						options={schemeOptions}
-						value={d.scheme}
-						onchange={(e: Event) =>
-							save(d, { scheme: picked(e) as SchemeId }, 'Could not save the color scheme')}
-					/>
-				</Field>
-			</div>
+<Card class="min-w-0 overflow-hidden border border-line" flush>
+	{#if !devices.length}
+		<EmptyState icon={Tablet} title="Not logged in on any device yet" />
+	{:else}
+		<div class="scrollbar-thin overflow-x-auto">
+			<table class="w-full border-separate border-spacing-0 text-sm">
+				<thead>
+					<tr class="text-left text-xs font-medium text-muted">
+						<th class="sticky left-0 z-10 bg-surface px-5 pt-3 pb-2 font-medium">User</th>
+						<th class="px-1 pt-3 pb-2 font-medium">Ambient after</th>
+						<th class="px-1 pt-3 pb-2 font-medium">Screen off after</th>
+						<th class="px-1 pt-3 pb-2 font-medium">Theme</th>
+						<th class="px-1 pt-3 pb-2 font-medium">Color scheme</th>
+						<th class="pt-3 pr-5 pb-2"><span class="sr-only">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each devices as g (g.deviceId)}
+						<tr>
+							<th
+								scope="rowgroup"
+								colspan="6"
+								class="border-t border-line bg-raised py-3 text-left font-normal"
+							>
+								<div class="sticky left-0 flex w-max items-center gap-3 px-5">
+									<span
+										class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"
+									>
+										<Tablet class="size-5" />
+									</span>
+									{#if me.role === 'admin'}
+										<Input
+											size="sm"
+											class="w-56"
+											aria-label="Name"
+											value={g.name}
+											maxlength={60}
+											onchange={(e: Event) => rename(g, e)}
+										/>
+									{:else}
+										<span class="font-medium">{g.name}</span>
+									{/if}
+									{#if g.thisDevice}<Badge>This device</Badge>{/if}
+									<span class="text-xs text-muted">last used {seen(g.lastSeenAt)}</span>
+								</div>
+							</th>
+						</tr>
+						{#each g.users as d (d.userId)}
+							{@const key = `${d.deviceId}-${d.userId}`}
+							<tr>
+								<th
+									scope="row"
+									class="sticky left-0 z-10 border-t border-line bg-surface py-3 pr-2 pl-5 text-left font-normal"
+								>
+									<div class="grid min-w-44 gap-0.5 pl-13">
+										<span class="truncate font-medium">{d.username}</span>
+										<span class="flex flex-wrap items-center gap-1 text-xs text-muted">
+											<span>last used {seen(d.lastSeenAt)}</span>
+											{#if d.current}<Badge tone="primary">You here</Badge>{/if}
+											{#if d.unlocked}<Badge>Unlocked</Badge>{/if}
+										</span>
+									</div>
+								</th>
+								<td class="border-t border-line px-1 py-3">
+									<Select
+										size="sm"
+										class="min-w-28"
+										aria-label="Ambient screen after"
+										id="ambient-{key}"
+										options={ambientOptions}
+										value={String(d.ambientAfter)}
+										onchange={(e: Event) =>
+											save(
+												d,
+												{ ambientAfter: Number(picked(e)) as AmbientAfter },
+												'Could not save the ambient screen setting'
+											)}
+									/>
+								</td>
+								<td class="border-t border-line px-1 py-3">
+									<Select
+										size="sm"
+										class="min-w-28"
+										aria-label="Screen off after"
+										id="screen-{key}"
+										options={screenOptions}
+										value={String(d.screenOffAfter)}
+										onchange={(e: Event) =>
+											save(
+												d,
+												{ screenOffAfter: Number(picked(e)) as ScreenOffAfter },
+												'Could not save the screen setting'
+											)}
+									/>
+								</td>
+								<td class="border-t border-line px-1 py-3">
+									<Select
+										size="sm"
+										class="min-w-24"
+										aria-label="Theme"
+										id="theme-{key}"
+										options={themeOptions}
+										value={d.theme}
+										onchange={(e: Event) =>
+											save(d, { theme: picked(e) as ThemeChoice }, 'Could not save the theme')}
+									/>
+								</td>
+								<td class="border-t border-line px-1 py-3">
+									<Select
+										size="sm"
+										class="min-w-28"
+										aria-label="Color scheme"
+										id="scheme-{key}"
+										options={schemeOptions}
+										value={d.scheme}
+										onchange={(e: Event) =>
+											save(d, { scheme: picked(e) as SchemeId }, 'Could not save the color scheme')}
+									/>
+								</td>
+								<td class="border-t border-line py-3 pr-5 pl-1">
+									<span class="flex justify-end">
+										{#if d.unlocked && !d.current}
+											<Button
+												size="icon-sm"
+												variant="ghost"
+												aria-label="Lock settings for {d.username} on {d.name}"
+												title="Lock settings"
+												onclick={() =>
+													run(
+														lockDevice({ userId: d.userId, deviceId: d.deviceId }),
+														'Could not lock the device'
+													)}
+											>
+												<Lock />
+											</Button>
+										{/if}
+										{#if !d.current}
+											<Button
+												size="icon-sm"
+												variant="danger-ghost"
+												aria-label="Forget {d.username} on {d.name}"
+												title="Forget"
+												onclick={() => forget(d)}
+											>
+												<Trash2 />
+											</Button>
+										{/if}
+									</span>
+								</td>
+							</tr>
+						{/each}
+					{/each}
+				</tbody>
+			</table>
 		</div>
-	</Card>
-{/each}
+	{/if}
+</Card>

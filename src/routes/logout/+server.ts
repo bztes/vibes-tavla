@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 /** A plain form post: the full page load drops everything the dashboard had loaded. */
 export const POST: RequestHandler = async () => {
 	await destroySession();
-	// the next user of this device has to enter the PIN again
+	// the next user of this device has to enter their PIN
 	await lock();
 	redirect(303, '/login');
 };

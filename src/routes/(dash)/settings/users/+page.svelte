@@ -1,5 +1,13 @@
 <script lang="ts">
-	import { KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from '@lucide/svelte';
+	import {
+		Grid3x3,
+		KeyRound,
+		LockKeyholeOpen,
+		ShieldCheck,
+		ShieldOff,
+		Trash2,
+		UserPlus
+	} from '@lucide/svelte';
 	import { getMe } from '#lib/remote/login.remote.js';
 	import {
 		createUser,
@@ -7,7 +15,9 @@
 		listUsers,
 		resetMfa,
 		resetPassword,
-		setRole
+		resetPin,
+		setRole,
+		setUserPin
 	} from '#lib/remote/users.remote.js';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -77,6 +87,22 @@
 		}
 	}
 
+	async function clearPin(u: Row) {
+		const ok = await confirm({
+			title: `Reset the PIN of ${u.username}?`,
+			description:
+				'For a forgotten PIN: their settings lock, and they choose a new PIN when they open them.',
+			confirmLabel: 'Reset PIN'
+		});
+		if (!ok) return;
+		try {
+			await resetPin(u.id);
+			toast.success(`${u.username} chooses a new PIN`);
+		} catch (e) {
+			toast.error('Could not reset the PIN', e);
+		}
+	}
+
 	let resetFor = $state<Row | null>(null);
 	let resetOpen = $state(false);
 	let newPassword = $state('');
@@ -102,6 +128,32 @@
 			resetting = false;
 		}
 	}
+
+	let pinFor = $state<Row | null>(null);
+	let pinOpen = $state(false);
+	let newPin = $state('');
+	let settingPin = $state(false);
+
+	function askPin(u: Row) {
+		pinFor = u;
+		newPin = '';
+		pinOpen = true;
+	}
+
+	async function doSetPin(e: SubmitEvent) {
+		e.preventDefault();
+		if (!pinFor) return;
+		settingPin = true;
+		try {
+			await setUserPin({ id: pinFor.id, pin: newPin });
+			toast.success(`New PIN for ${pinFor.username}`, 'Their settings lock on all devices.');
+			pinOpen = false;
+		} catch (err) {
+			toast.error('Could not set the PIN', err);
+		} finally {
+			settingPin = false;
+		}
+	}
 </script>
 
 <h1 class="text-2xl font-bold tracking-tight">Users</h1>
@@ -114,7 +166,7 @@
 	<Card
 		class="border border-line"
 		title="Accounts"
-		description="Everyone who opens the dashboard logs in with one of these. Admins can manage users; settings still need the PIN."
+		description="Everyone who opens the dashboard logs in with one of these. Admins can manage users; settings also need each user's own PIN."
 		flush
 	>
 		<ul class="mt-2 divide-y divide-line">
@@ -144,6 +196,26 @@
 							>
 								<KeyRound />
 							</Button>
+							<Button
+								size="icon-sm"
+								variant="ghost"
+								aria-label="Set a new PIN"
+								title="Set a new PIN"
+								onclick={() => askPin(u)}
+							>
+								<Grid3x3 />
+							</Button>
+							{#if u.pinSet}
+								<Button
+									size="icon-sm"
+									variant="ghost"
+									aria-label="Reset PIN"
+									title="Reset PIN"
+									onclick={() => clearPin(u)}
+								>
+									<LockKeyholeOpen />
+								</Button>
+							{/if}
 							{#if u.mfa}
 								<Button
 									size="icon-sm"
@@ -231,6 +303,31 @@
 		<div class="flex justify-end gap-2">
 			<Button variant="ghost" onclick={() => (resetOpen = false)}>Cancel</Button>
 			<Button type="submit" variant="primary" loading={resetting}>Set password</Button>
+		</div>
+	</form>
+</Dialog>
+
+<Dialog
+	bind:open={pinOpen}
+	size="sm"
+	title="New PIN for {pinFor?.username ?? ''}"
+	description="Their settings lock on all devices until they enter the new PIN."
+>
+	<form class="grid gap-4" onsubmit={doSetPin}>
+		<Field label="New PIN" for="set-pin" hint="4 to 8 digits">
+			<Input
+				id="set-pin"
+				type="password"
+				inputmode="numeric"
+				autocomplete="off"
+				pattern={'\\d{4,8}'}
+				required
+				bind:value={newPin}
+			/>
+		</Field>
+		<div class="flex justify-end gap-2">
+			<Button variant="ghost" onclick={() => (pinOpen = false)}>Cancel</Button>
+			<Button type="submit" variant="primary" loading={settingPin}>Set PIN</Button>
 		</div>
 	</form>
 </Dialog>

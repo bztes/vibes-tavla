@@ -4,25 +4,25 @@ import { command, form, query } from '$app/server';
 import {
 	blockedSeconds,
 	checkPin,
-	hashPin,
+	getPinHash,
 	isUnlocked,
 	lock as lockSession,
 	requireAdmin,
+	setPin,
 	unlock as unlockSession
 } from '#lib/server/auth.js';
-import { getSetting, setSetting } from '#lib/server/settings.js';
+import { pin } from '#lib/server/validation.js';
 
-const pin = v.pipe(v.string(), v.regex(/^\d{4,8}$/, 'Use 4 to 8 digits'));
-
-/** Whether settings are unlocked on this device, and whether a PIN exists yet. */
+/** Whether settings are unlocked on this device, and whether the user has chosen a PIN yet. */
 export const getAdminState = query(async () => ({
 	unlocked: isUnlocked(),
-	pinSet: !!(await getSetting('pinHash'))
+	pinSet: !!(await getPinHash())
 }));
 
 export const unlock = command(pin, async (value) => {
-	if (!(await getSetting('pinHash'))) error(400, 'Choose a PIN first');
-	if (!(await checkPin(value))) {
+	const stored = await getPinHash();
+	if (!stored) error(400, 'Choose a PIN first');
+	if (!(await checkPin(value, stored))) {
 		const wait = blockedSeconds();
 		return {
 			ok: false,
@@ -34,10 +34,10 @@ export const unlock = command(pin, async (value) => {
 	return { ok: true, message: '' };
 });
 
-/** First start: the first PIN can be chosen without one. */
+/** A user without a PIN (new, or reset by an admin) chooses one without entering the old. */
 export const createPin = command(pin, async (value) => {
-	if (await getSetting('pinHash')) error(409, 'A PIN is already set');
-	await setSetting('pinHash', await hashPin(value));
+	if (await getPinHash()) error(409, 'A PIN is already set');
+	await setPin(value);
 	await unlockSession();
 	void getAdminState().refresh();
 });
@@ -47,7 +47,7 @@ export const lock = command(async () => {
 	void getAdminState().refresh();
 });
 
-/** Locks settings on every device, this one included. */
+/** Locks settings on every device of the user, this one included. */
 export const lockEverywhere = command(async () => {
 	requireAdmin();
 	await lockSession(true);
@@ -60,8 +60,8 @@ export const changePin = form(
 		requireAdmin();
 		if (!(await checkPin(data._current))) invalid(issue._current('Wrong PIN'));
 		if (data._new !== data._confirm) invalid(issue._confirm('The PINs do not match'));
-		await setSetting('pinHash', await hashPin(data._new));
-		// other devices have to enter the new PIN
+		await setPin(data._new);
+		// the user's other devices have to enter the new PIN
 		await lockSession(true);
 		await unlockSession();
 		return { success: true };

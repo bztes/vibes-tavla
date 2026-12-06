@@ -3,7 +3,7 @@ import { command, query } from '$app/server';
 import { subsonicOf, checkSubsonicConnection, type SubsonicConfig } from './index.server';
 import {
 	SettingsBase,
-	getSettings,
+	ownSettings,
 	setSettings,
 	keepSecret
 } from '#lib/server/integrations/settings.js';
@@ -74,8 +74,7 @@ export const scrobble = command(
 
 /** The settings for the form; the app password stays here. */
 export const getSubsonicSettings = query(v.string(), async (id) => {
-	requireAdmin();
-	const { name, icon, config } = await getSettings<SubsonicConfig>(id, 'subsonic');
+	const { name, icon, config } = await ownSettings<SubsonicConfig>(id, 'subsonic');
 	return { name, icon, url: config.url, apiKeySet: !!config.apiKey };
 });
 
