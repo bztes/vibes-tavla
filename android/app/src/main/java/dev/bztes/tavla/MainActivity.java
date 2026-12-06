@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private Screen screen;
     private WebView web;
     private String loadedUrl = "";
+    /** set when the server changed: the next finished page drops the old server's history */
+    private boolean clearHistory;
 
     private final Runnable retry = () -> {
         if (web != null && !loadedUrl.isEmpty()) web.loadUrl(loadedUrl);
@@ -112,6 +114,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (!url.equals(loadedUrl)) {
+            clearHistory = !loadedUrl.isEmpty();
             loadedUrl = url;
             web.loadUrl(url);
         }
@@ -206,6 +209,15 @@ public class MainActivity extends Activity {
     }
 
     private class Client extends WebViewClient {
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            // clearHistory keeps the current entry, so it has to wait for the new page
+            if (clearHistory) {
+                clearHistory = false;
+                view.clearHistory();
+            }
+        }
+
         @Override
         public void onReceivedError(
                 WebView view, WebResourceRequest request, WebResourceError error) {
