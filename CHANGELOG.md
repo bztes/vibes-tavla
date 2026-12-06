@@ -1,5 +1,13 @@
 # @bztes/vibes-tavla
 
+## 0.5.1
+
+### Patch Changes
+
+- [`ee5d3c6`](https://github.com/bztes/vibes-tavla/commit/ee5d3c6eae8eda9ea5edbef9a98ef366430b9da4) Thanks [@bztes](https://github.com/bztes)! - The ambient screen shows each photo for 30 seconds.
+
+- [`f76d413`](https://github.com/bztes/vibes-tavla/commit/f76d413fc9731a5926e088bbfc167a65cb45a9ce) Thanks [@bztes](https://github.com/bztes)! - The ambient screen loads the pinned albums' photos anew each time it opens.
+
 ## 0.5.0
 
 ### Minor Changes
