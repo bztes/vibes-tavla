@@ -15,6 +15,8 @@ export default defineConfig({
 				experimental: { async: true }
 			},
 			adapter: adapter(),
+			// open dashboards learn of a new version and load it
+			version: { pollInterval: 60_000 },
 			experimental: { remoteFunctions: true }
 		})
 	],

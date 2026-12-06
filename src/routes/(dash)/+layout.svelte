@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
 	import { listConnections } from '#lib/remote/connections.remote.js';
 	import { getDeviceSettings } from '#lib/remote/settings.remote.js';
 	import { offerAppUpdate } from '#lib/app-update.js';
+	import { toast } from '#lib/notifications.svelte.js';
 	import { screen } from '#lib/screen.svelte.js';
 	import { ambient } from '#lib/ambient.svelte.js';
 	import { goHome, trackHistory } from '#lib/home.js';
@@ -72,6 +73,17 @@
 	$effect(() => {
 		screen.setTimeout(screenOffAfter);
 		return () => screen.setTimeout(0);
+	});
+
+	// a new version of Tavla on the server loads after a short notice
+	$effect(() => {
+		if (!updated.current) return;
+		toast.info('Updating Tavla', 'A new version loads in a few seconds.', {
+			key: 'reload',
+			duration: 0
+		});
+		const id = setTimeout(() => location.reload(), 5000);
+		return () => clearTimeout(id);
 	});
 
 	// in the Android app: offer its update once the server has a newer APK
