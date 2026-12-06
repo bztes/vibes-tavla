@@ -66,7 +66,7 @@
 		transition:fade={{ duration: 600 }}
 	>
 		{#if photos.length}
-			<Slideshow {photos} class="absolute inset-0" />
+			<Slideshow {photos} seconds={30} class="absolute inset-0" />
 		{/if}
 
 		<button
