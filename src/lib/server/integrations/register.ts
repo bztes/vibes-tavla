@@ -9,8 +9,10 @@ import type { ServerIntegration } from './types';
 /** the registered server sides by id; complete only once `./index` has loaded */
 export const registered = new Map<string, ServerIntegration>();
 
-/** Registers the server side of an integration; one registered twice fails. */
+/** Registers the server side of an integration; one registered twice fails (outside dev). */
 export function register(server: ServerIntegration): void {
-	if (registered.has(server.id)) throw new Error(`${server.id}: registered twice`);
+	// in dev an edit runs an integration's index.server.ts again, but not this module: it replaces itself
+	if (registered.has(server.id) && !import.meta.env.DEV)
+		throw new Error(`${server.id}: registered twice`);
 	registered.set(server.id, server);
 }
