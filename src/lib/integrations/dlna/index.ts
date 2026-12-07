@@ -20,5 +20,10 @@ castService.register(id, {
 	receivers: (connection) => listReceivers(connection),
 	cast: (connection, receiver, media) => castToReceiver({ connection, receiver, media }),
 	control: (connection, receiver, action) => controlReceiver({ connection, receiver, action }),
-	status: (connection, receiver) => getReceiverStatus({ connection, receiver })
+	status: async (connection, receiver) => {
+		// a query answers from its cache while it is held: a poll wants what plays now
+		const status = getReceiverStatus({ connection, receiver });
+		await status.refresh();
+		return status;
+	}
 });
