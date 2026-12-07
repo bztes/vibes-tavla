@@ -8,6 +8,11 @@
 	import { ChevronLeft, ChevronRight, Pause, Play, X } from '@lucide/svelte';
 	import { screen } from '#lib/screen.svelte.js';
 	import Button from '#lib/components/ui/Button.svelte';
+	import CastButton from '#lib/services/cast/CastButton.svelte';
+	import { casterOf, controlCast, isCasting, type CastStatus } from '#lib/services/cast/index.js';
+	import { notifier } from '#lib/notifications.svelte.js';
+	import { poll } from '#lib/integrations/poll.svelte.js';
+	import type { ConnectionInfo } from '#lib/integrations/types.js';
 	import { formatDay, photoUrl, type Photo } from '../types';
 
 	interface Props {
@@ -98,6 +103,81 @@
 		return () => clearTimeout(id);
 	});
 
+	/** the receiver that shows the photos too; null: only this tablet */
+	let receiver = $state<ConnectionInfo | null>(null);
+	/** how long a photo has to stay before the receiver gets it, so swiping through does not flood it */
+	const CAST_AFTER_MS = 600;
+
+	$effect(() => {
+		const target = receiver;
+		const p = photo;
+		if (!target || !p) return;
+		const id = setTimeout(() => {
+			casterOf(target)
+				.cast(target.id, {
+					connection,
+					kind: p.video ? 'video' : 'preview',
+					item: p.id,
+					title: p.name ?? formatDay(p.takenAt)
+				})
+				.catch((e) =>
+					notifier(target).error(`Could not show it on ${target.name}`, e, { key: 'cast' })
+				);
+		}, CAST_AFTER_MS);
+		return () => clearTimeout(id);
+	});
+
+	/** the receiver's state while it plays a video of this lightbox; undefined: no video on a receiver */
+	let receiverState = $derived<CastStatus['state'] | undefined>(
+		receiver && photo?.video ? 'loading' : undefined
+	);
+	const receiverPlaying = $derived(receiverState === 'playing' || receiverState === 'loading');
+
+	// follows the video on the receiver, so its button shows play or pause
+	poll(() => {
+		const target = receiver;
+		const p = photo;
+		return {
+			async refresh() {
+				if (!target || !p?.video) return;
+				const s = await casterOf(target)
+					.status(target.id)
+					.catch(() => undefined);
+				if (receiver !== target || photo !== p) return;
+				receiverState = s && isCasting(s, connection, p.id) ? s.state : 'loading';
+			}
+		};
+	}, 2000);
+
+	function toggleReceiver() {
+		if (!receiver) return;
+		receiverState = receiverPlaying ? 'paused' : 'playing';
+		void controlCast(receiver, { do: receiverState === 'playing' ? 'play' : 'pause' });
+	}
+
+	function stopReceiver() {
+		const target = receiver;
+		if (target)
+			casterOf(target)
+				.control(target.id, { do: 'stop' })
+				.catch(() => {});
+	}
+
+	// closed: the receiver stops showing the photos
+	$effect(() => stopReceiver);
+
+	/**
+	 * A removed video keeps downloading until the browser collects it: dropping its source ends the
+	 * download when the video closes.
+	 */
+	function releaseOnDestroy(video: HTMLVideoElement) {
+		return () => {
+			video.pause();
+			video.removeAttribute('src');
+			video.load();
+		};
+	}
+
 	let startX: number | undefined;
 </script>
 
@@ -135,7 +215,7 @@
 			{#key photo.id}
 				{@const src = photoUrl(connection, photo.id, 'preview')}
 				<div class="absolute inset-0" transition:fade={{ duration: playing ? 1200 : 150 }}>
-					{#if photo.video}
+					{#if photo.video && !receiver}
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video
 							src={photoUrl(connection, photo.id, 'video')}
@@ -144,6 +224,7 @@
 							controls
 							autoplay
 							playsinline
+							{@attach releaseOnDestroy}
 						></video>
 					{:else}
 						<!-- a blurred copy fills what the photo leaves empty; the small thumb is enough for a blur -->
@@ -163,6 +244,34 @@
 					{/if}
 				</div>
 			{/key}
+			{#if receiver && receiverState}
+				<!-- the video plays on the receiver: its play and pause, always in reach -->
+				<div
+					class="pointer-events-none absolute inset-0 grid place-items-center"
+					transition:fade={{ duration: 150 }}
+				>
+					<div class="grid justify-items-center gap-3">
+						<Button
+							size="icon-lg"
+							class="pointer-events-auto size-20 bg-black/50 text-white hover:bg-black/70 [&_svg]:size-9"
+							aria-label={receiverPlaying
+								? `Pause on ${receiver.name}`
+								: `Play on ${receiver.name}`}
+							onclick={toggleReceiver}
+						>
+							{#if receiverPlaying}<Pause />{:else}<Play />{/if}
+						</Button>
+						<span class="rounded-full bg-black/50 px-3 py-1 text-sm text-white/80">
+							{receiverState === 'loading'
+								? 'Starting on'
+								: receiverPlaying
+									? 'Playing on'
+									: 'Paused on'}
+							{receiver.name}
+						</span>
+					</div>
+				</div>
+			{/if}
 		{/if}
 
 		{#if chrome}
@@ -208,6 +317,15 @@
 				{#if album}<p class="truncate text-xs text-white/60">{album}</p>{/if}
 			</div>
 			<span class="text-sm text-white/60 tabular-nums">{index + 1} / {photos.length}</span>
+			<CastButton
+				target={receiver}
+				class="bg-white/10 hover:bg-white/20 {receiver ? 'text-primary' : 'text-white'}"
+				onpick={(t: ConnectionInfo | null) => {
+					stopReceiver();
+					receiver = t;
+					poke();
+				}}
+			/>
 			{#if photos.length > 1}
 				<Button
 					size="icon"

@@ -4,7 +4,19 @@
  */
 import { scrobble } from './subsonic.remote';
 import { screen } from '#lib/screen.svelte.js';
+import { notifier } from '#lib/notifications.svelte.js';
+import {
+	casterOf,
+	controlCast,
+	isCasting,
+	type CastAction,
+	type CastMedia
+} from '#lib/services/cast/index.js';
+import type { ConnectionInfo } from '#lib/integrations/types.js';
 import { coverUrl, streamUrl, type Song } from './types';
+
+/** How close to its end a song stopping on the receiver counts as played through, s. */
+const END_SLACK = 10;
 
 class Player {
 	connection = $state<string | null>(null);
@@ -15,10 +27,17 @@ class Player {
 	time = $state(0);
 	duration = $state(0);
 	audio: HTMLAudioElement | null = null;
+	/** the receiver it plays on; null: this tablet */
+	receiver = $state<ConnectionInfo | null>(null);
+	/** where the song goes on after moving between tablet and receiver, s; 0: from the start */
+	resumeAt = 0;
 
 	current = $derived(this.queue[this.index] as Song | undefined);
+	/** what the tablet's audio element plays: nothing while a receiver plays */
 	src = $derived(
-		this.connection && this.current ? streamUrl(this.connection, this.current.id) : undefined
+		this.connection && this.current && !this.receiver
+			? streamUrl(this.connection, this.current.id)
+			: undefined
 	);
 	cover = $derived(
 		this.connection ? coverUrl(this.connection, this.current?.coverArt, 600) : undefined
@@ -41,8 +60,11 @@ class Player {
 		}
 		this.index = index;
 		this.time = 0;
+		this.resumeAt = 0;
 		this.playing = true;
+		this.#heard = false;
 		const song = this.queue[index];
+		if (this.receiver) void this.#cast();
 		if (this.connection)
 			void scrobble({ connection: this.connection, song: song.id, submission: false }).catch(
 				() => {}
@@ -57,7 +79,11 @@ class Player {
 	}
 
 	toggle() {
-		if (this.current) this.playing = !this.playing;
+		if (!this.current) return;
+		this.playing = !this.playing;
+		// a receiver that has not got the song yet (moved to while paused)
+		if (this.receiver && this.playing && this.#sent !== this.current) void this.#cast();
+		else this.#control({ do: this.playing ? 'play' : 'pause' });
 	}
 
 	next() {
@@ -71,15 +97,109 @@ class Player {
 	}
 
 	seek(seconds: number) {
-		if (this.audio) this.audio.currentTime = seconds;
+		if (this.receiver) this.#control({ do: 'seek', seconds });
+		else if (this.audio) this.audio.currentTime = seconds;
 		this.time = seconds;
 	}
 
 	stop() {
+		this.#control({ do: 'stop' });
 		this.playing = false;
 		this.queue = [];
 		this.index = -1;
 		this.connection = null;
+	}
+
+	// ---- on a receiver ----
+
+	/** the receiver played the current song: when it stops now, the song is over */
+	#heard = false;
+	/** the song the receiver got last */
+	#sent: Song | undefined;
+
+	/** Moves the music to a receiver, or back to this tablet (null), where it was. */
+	playOn(receiver: ConnectionInfo | null) {
+		const from = this.receiver;
+		if (from?.id === receiver?.id) return;
+		this.#control({ do: 'stop' });
+		this.receiver = receiver;
+		this.#heard = false;
+		this.#sent = undefined;
+		if (!this.current) return;
+		// the time the audio element or the receiver last reported
+		this.resumeAt = from ? this.time : (this.audio?.currentTime ?? this.time);
+		if (receiver && this.playing) void this.#cast();
+		else if (receiver) this.playing = false;
+	}
+
+	/** The current song for the receiver. */
+	#media(): CastMedia | undefined {
+		const song = this.current;
+		if (!song || !this.connection) return;
+		return {
+			connection: this.connection,
+			kind: 'stream',
+			item: song.id,
+			title: song.title,
+			artist: song.artist,
+			album: song.album,
+			duration: song.duration,
+			cover: song.coverArt ? { kind: 'cover', item: song.coverArt, search: '?size=600' } : undefined
+		};
+	}
+
+	async #cast() {
+		const receiver = this.receiver;
+		const media = this.#media();
+		if (!receiver || !media) return;
+		const song = this.current;
+		try {
+			await casterOf(receiver).cast(receiver.id, media);
+			this.#sent = song;
+		} catch (e) {
+			if (this.receiver !== receiver) return;
+			this.playing = false;
+			notifier(receiver).error(`Could not play on ${receiver.name}`, e, { key: 'cast' });
+		}
+	}
+
+	/** Sends a command to the receiver the music plays on, if any. */
+	#control(action: CastAction) {
+		if (this.receiver) void controlCast(this.receiver, action);
+	}
+
+	/** Follows the receiver: its position, pauses made with its remote, and the end of the song. */
+	async sync() {
+		const receiver = this.receiver;
+		const song = this.current;
+		if (!receiver || !song) return;
+		const s = await casterOf(receiver)
+			.status(receiver.id)
+			.catch(() => undefined);
+		// something changed while asking
+		if (!s || this.receiver !== receiver || this.current !== song) return;
+		if (!isCasting(s, this.connection, song.id)) {
+			// the receiver plays something else now
+			if (this.#heard) this.playing = false;
+			return;
+		}
+		if (s.state === 'playing') {
+			this.#heard = true;
+			this.playing = true;
+			if (this.resumeAt) {
+				this.#control({ do: 'seek', seconds: this.resumeAt });
+				this.resumeAt = 0;
+			} else this.progress(s.time);
+			if (s.duration) this.duration = s.duration;
+		} else if (s.state === 'paused') {
+			this.playing = false;
+		} else if (s.state === 'stopped' && this.#heard) {
+			this.#heard = false;
+			const total = this.duration || song.duration || 0;
+			// stopped near its end: on to the next; earlier, someone stopped it
+			if (!total || this.time >= total - END_SLACK) this.next();
+			else this.playing = false;
+		}
 	}
 
 	/** from the audio element; the shown time stands still while the screen is off */

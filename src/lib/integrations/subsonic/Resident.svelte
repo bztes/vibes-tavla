@@ -22,6 +22,8 @@
 
 	/** After this many songs in a row failed, the server is likely gone: stop instead of skipping on. */
 	const MAX_FAILURES = 3;
+	/** How often the player asks a receiver what it plays. */
+	const SYNC_MS = 2000;
 	let failures = 0;
 	let autoplayHint: ToastHandle | undefined;
 
@@ -31,9 +33,16 @@
 	});
 
 	$effect(() => {
-		if (!player.src) return;
+		if (!player.src) return audio.pause();
 		if (player.playing) audio.play().catch(blocked);
 		else audio.pause();
+	});
+
+	// on a receiver: follow what it plays, also while the screen is off (the next song has to start)
+	$effect(() => {
+		if (!player.receiver || !player.current) return;
+		const id = setInterval(() => void player.sync(), SYNC_MS);
+		return () => clearInterval(id);
 	});
 
 	function blocked(e: unknown) {
@@ -96,7 +105,7 @@
 
 	// the time stood still while the screen was off
 	$effect(() => {
-		if (!screen.off && audio) player.progress(audio.currentTime);
+		if (!screen.off && audio && player.src) player.progress(audio.currentTime);
 	});
 </script>
 
@@ -104,12 +113,20 @@
 	bind:this={audio}
 	src={player.src}
 	preload="auto"
-	ontimeupdate={() => player.progress(audio.currentTime)}
-	ondurationchange={() => (player.duration = Number.isFinite(audio.duration) ? audio.duration : 0)}
-	onended={() => player.next()}
+	ontimeupdate={() => player.src && player.progress(audio.currentTime)}
+	ondurationchange={() => {
+		if (player.src) player.duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+	}}
+	onloadedmetadata={() => {
+		// back from a receiver: on where it was
+		if (player.resumeAt) audio.currentTime = player.resumeAt;
+		player.resumeAt = 0;
+	}}
+	onended={() => player.src && player.next()}
 	onplay={() => (player.playing = true)}
 	onpause={() => {
-		if (!audio.ended) player.playing = false;
+		// a receiver taking over pauses the audio, but the music plays on
+		if (!audio.ended && player.src) player.playing = false;
 	}}
 	onerror={failed}
 	onplaying={() => {

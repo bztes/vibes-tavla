@@ -35,6 +35,8 @@ Open `http://<server>:3000` and create the first account. Settings and integrati
 | `DATA_DIR`        | Host path of the database (`app.db`). Default `./data`.                             |
 | `PORT`            | Host port of the web UI. Default `3000`.                                            |
 
+To play music and photos on a TV, radio or speaker (DLNA receiver), the server has to see its network: [compose.yaml](compose.yaml) runs the container with `network_mode: host` for that. With `docker run -p …`, enter the receiver's address in its settings by hand.
+
 Update:
 
 ```sh

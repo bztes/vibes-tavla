@@ -4,6 +4,8 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import { clock, player } from '../player.svelte';
 	import Cover from './Cover.svelte';
+	import CastButton from '#lib/services/cast/CastButton.svelte';
+	import type { ConnectionInfo } from '#lib/integrations/types.js';
 
 	interface Props {
 		onqueue: () => void;
@@ -36,7 +38,11 @@
 			/>
 			<span class="min-w-0">
 				<span class="block truncate font-semibold">{song.title}</span>
-				<span class="block truncate text-sm text-muted">{song.artist}</span>
+				<span class="block truncate text-sm text-muted">
+					{song.artist}{#if player.receiver}&ensp;·&ensp;<span class="text-primary">
+							on {player.receiver.name}
+						</span>{/if}
+				</span>
 			</span>
 		</button>
 
@@ -64,6 +70,10 @@
 			<Button variant="ghost" size="icon" aria-label="Playing queue" onclick={onqueue}>
 				<ListMusic />
 			</Button>
+			<CastButton
+				target={player.receiver}
+				onpick={(receiver: ConnectionInfo | null) => player.playOn(receiver)}
+			/>
 		</div>
 
 		<div class="flex w-full items-center gap-3 text-xs text-muted tabular-nums md:w-auto md:flex-1">

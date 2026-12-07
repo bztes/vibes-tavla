@@ -6,8 +6,9 @@ services:
     restart: unless-stopped
     environment:
       - ORIGIN
-    ports:
-      - '${PORT:-3000}:3000'
+      - PORT
+    # Required for DLNA
+    network_mode: host
     volumes:
       # Database (app.db): users, settings, integrations
       - ${DATA_DIR:-./data}:/data
