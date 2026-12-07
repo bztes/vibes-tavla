@@ -6,8 +6,9 @@
  * - The Tavla Android app (android/) has a JavaScript API that dims the
  *   backlight or switches the screen really off, and on again.
  * - Anywhere else the page goes black (on OLED panels that is as good as off).
- * Either way the page always holds a screen wake lock, so only Tavla decides when the screen goes
- * off (with the timeout "never" it stays on) and the page can still wake up for a notification.
+ * Either way the page holds a screen wake lock, so only Tavla decides when the screen goes off
+ * (with the timeout "never" it stays on) and the page can still wake up for a notification. In
+ * the app it lets go while the screen is off, or the system's screen timeout could not run out.
  * The wake lock needs https (or localhost); without it the device sleeps by its own settings.
  */
 import { browser } from '$app/env';
@@ -67,6 +68,7 @@ class ScreenState {
 			this.off = false;
 			if (this.dark) app()?.turnScreenOn();
 			this.dark = false;
+			void this.#acquire();
 		}
 		this.#restart();
 	}
@@ -78,7 +80,13 @@ class ScreenState {
 		this.off = true;
 		this.#fade = setTimeout(() => {
 			this.dark = true;
-			app()?.turnScreenOff();
+			const tavla = app();
+			if (!tavla) return;
+			// the app switches the screen off with the system's screen timeout, which the page's
+			// wake lock would hold off: the screen would only go dark
+			void this.#lock?.release();
+			this.#lock = undefined;
+			tavla.turnScreenOff();
 		}, FADE_MS);
 	}
 
@@ -95,7 +103,7 @@ class ScreenState {
 		if (this.#listening) return;
 		this.#listening = true;
 		document.addEventListener('visibilitychange', () => {
-			if (document.visibilityState === 'visible') void this.#acquire();
+			if (document.visibilityState === 'visible' && !this.dark) void this.#acquire();
 		});
 		// the Tavla app: the power button turned the screen on again
 		window.addEventListener('tavla:screenon', () => this.wake());
