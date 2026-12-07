@@ -6,23 +6,32 @@ import { text } from '#lib/server/validation.js';
 import { SettingsBase, ownSettings, setSettings } from '#lib/services/settings/settings.server.js';
 import {
 	cast,
-	checkReceiver,
+	checkReceivers,
 	control,
 	findReceivers,
-	forgetReceiver,
+	forgetReceivers,
+	receivers,
 	status,
 	type DlnaConfig
 } from './index.server';
 
-/** What plays on the receiver, its position and volume. */
-export const getReceiverStatus = query(v.string(), (id) => service(() => status(id)));
+/** The receivers of a connection: id and name. */
+export const listReceivers = query(v.string(), (id) => receivers(id));
+
+/** A receiver of a connection. */
+const Target = { connection: v.string(), receiver: v.string() };
+
+/** What plays on a receiver, its position and volume. */
+export const getReceiverStatus = query(v.object(Target), ({ connection, receiver }) =>
+	service(() => status(connection, receiver))
+);
 
 const item = v.pipe(v.string(), v.nonEmpty(), v.maxLength(500));
 const kind = v.pipe(v.string(), v.regex(/^[a-z-]+$/));
 
 export const castToReceiver = command(
 	v.object({
-		receiver: v.string(),
+		...Target,
 		media: v.object({
 			connection: v.string(),
 			kind,
@@ -40,15 +49,15 @@ export const castToReceiver = command(
 			)
 		})
 	}),
-	async ({ receiver, media }) => {
-		await service(() => cast(receiver, media));
-		void getReceiverStatus(receiver).refresh();
+	async ({ connection, receiver, media }) => {
+		await service(() => cast(connection, receiver, media));
+		void getReceiverStatus({ connection, receiver }).refresh();
 	}
 );
 
 export const controlReceiver = command(
 	v.object({
-		receiver: v.string(),
+		...Target,
 		action: v.variant('do', [
 			v.object({ do: v.picklist(['play', 'pause', 'stop']) }),
 			v.object({ do: v.literal('seek'), seconds: v.pipe(v.number(), v.minValue(0)) }),
@@ -58,10 +67,10 @@ export const controlReceiver = command(
 			})
 		])
 	}),
-	async ({ receiver, action }) => {
-		await service(() => control(receiver, action));
+	async ({ connection, receiver, action }) => {
+		await service(() => control(connection, receiver, action));
 		// awaited: the new state rides along with the command's response
-		await getReceiverStatus(receiver)
+		await getReceiverStatus({ connection, receiver })
 			.refresh()
 			.catch(() => {});
 	}
@@ -80,35 +89,56 @@ export const searchReceivers = command(async () => {
 	return service(findReceivers);
 });
 
-const Settings = v.object({
-	...SettingsBase,
+const Receiver = v.object({
+	/** none for one just added */
+	id: v.optional(v.pipe(v.string(), v.maxLength(40))),
+	name: v.pipe(text(40), v.nonEmpty('Name each receiver')),
 	location: v.pipe(
 		text(500),
 		v.nonEmpty('Pick a receiver or enter the address of its description'),
 		v.regex(/^https?:\/\/[^\s/]+/i, 'The address has to start with http://')
 	),
-	udn: text(200),
+	udn: text(200)
+});
+
+const Settings = v.object({
+	...SettingsBase,
+	receivers: v.pipe(
+		v.array(Receiver),
+		v.minLength(1, 'Add a receiver'),
+		v.maxLength(20, 'Up to 20 receivers')
+	),
 	base: v.pipe(
 		text(500),
 		v.regex(/^(https?:\/\/[^\s/]+\/?)?$/i, 'Enter an address like http://192.168.1.10:3000')
 	)
 });
 
-const configOf = ({ location, udn, base }: v.InferOutput<typeof Settings>): DlnaConfig => ({
-	location,
-	udn,
-	base: base.replace(/\/+$/, '')
-});
+function configOf({ receivers, base }: v.InferOutput<typeof Settings>): DlnaConfig {
+	const taken = new Set<string>();
+	return {
+		// a receiver keeps its id, so what tablets picked stays picked; a new one gets one
+		receivers: receivers.map(({ id, name, location, udn }) => {
+			if (!id || taken.has(id)) id = crypto.randomUUID().slice(0, 8);
+			taken.add(id);
+			return { id, name, location, udn };
+		}),
+		base: base.replace(/\/+$/, '')
+	};
+}
 
 export const checkDlnaSettings = command(Settings, async (s) => {
 	requireAdmin();
-	return service(() => checkReceiver(configOf(s)));
+	return service(() => checkReceivers(configOf(s)));
 });
 
 export const saveDlnaSettings = command(Settings, async (s) => {
 	requireAdmin();
 	const id = await setSettings('dlna', { ...s, config: configOf(s) });
-	await forgetReceiver(id);
-	if (s.id) void getDlnaSettings(s.id).refresh();
+	await forgetReceivers(id);
+	if (s.id) {
+		void getDlnaSettings(s.id).refresh();
+		void listReceivers(s.id).refresh();
+	}
 	return id;
 });

@@ -1,6 +1,6 @@
 <!--
-	Where media plays: this tablet or a connection that casts (a receiver). Shows nothing while there is no
-	such connection on this device.
+	Where media plays: this tablet or a receiver of a connection that casts. Shows nothing while there is no
+	receiver on this device.
 -->
 <script lang="ts">
 	import { Cast, Check, Tablet } from '@lucide/svelte';
@@ -8,25 +8,26 @@
 	import { listConnections } from '#lib/remote/connections.remote.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Dialog from '#lib/components/ui/Dialog.svelte';
-	import type { ConnectionInfo } from '#lib/integrations/types.js';
-	import { castTargets } from './index';
+	import { castTargets, sameTarget, type CastTarget } from './index';
 
 	interface Props {
 		/** where it plays; null: on this tablet */
-		target: ConnectionInfo | null;
-		onpick: (target: ConnectionInfo | null) => void;
+		target: CastTarget | null;
+		onpick: (target: CastTarget | null) => void;
 		/** replaces the button's look, also the one that marks a picked target */
 		class?: string;
 	}
 
 	let { target, onpick, class: className }: Props = $props();
 
-	const targets = $derived(castTargets(await listConnections()));
+	const targets = $derived(await castTargets(await listConnections()));
+	/** several connections cast: each receiver says which one it is of */
+	const mixed = $derived(new Set(targets.map((t) => t.connection.id)).size > 1);
 	let open = $state(false);
 
-	function pick(t: ConnectionInfo | null) {
+	function pick(t: CastTarget | null) {
 		open = false;
-		if (t?.id !== target?.id) onpick(t);
+		if (!sameTarget(t, target)) onpick(t);
 	}
 </script>
 
@@ -43,16 +44,21 @@
 
 	<Dialog bind:open title="Play on" size="sm">
 		<ul class="-mx-3 -my-2 grid gap-1">
-			{#each [null, ...targets] as t (t?.id ?? 'here')}
-				{@const Icon = t ? iconFor(t.icon) : Tablet}
+			{#each [null, ...targets] as t (t ? `${t.connection.id}/${t.receiver}` : 'here')}
+				{@const Icon = t ? iconFor(t.connection.icon) : Tablet}
 				<li>
 					<button
 						class="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left hover:bg-raised"
 						onclick={() => pick(t)}
 					>
 						<Icon class="size-5 shrink-0 text-muted" />
-						<span class="flex-1 truncate font-medium">{t?.name ?? 'This tablet'}</span>
-						{#if t?.id === target?.id}<Check class="size-5 text-primary" />{/if}
+						<span class="min-w-0 flex-1">
+							<span class="block truncate font-medium">{t?.name ?? 'This tablet'}</span>
+							{#if t && mixed}<span class="block truncate text-xs text-muted">
+									{t.connection.name}
+								</span>{/if}
+						</span>
+						{#if sameTarget(t, target)}<Check class="size-5 text-primary" />{/if}
 					</button>
 				</li>
 			{/each}

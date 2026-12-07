@@ -9,10 +9,17 @@
 	import { screen } from '#lib/screen.svelte.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import CastButton from '#lib/services/cast/CastButton.svelte';
-	import { casterOf, controlCast, isCasting, type CastStatus } from '#lib/services/cast/index.js';
+	import {
+		castStatus,
+		castTo,
+		controlCast,
+		isCasting,
+		stopCast,
+		type CastStatus,
+		type CastTarget
+	} from '#lib/services/cast/index.js';
 	import { notifier } from '#lib/notifications.svelte.js';
 	import { poll } from '#lib/integrations/poll.svelte.js';
-	import type { ConnectionInfo } from '#lib/integrations/types.js';
 	import { formatDay, photoUrl, type Photo } from '../types';
 
 	interface Props {
@@ -104,7 +111,7 @@
 	});
 
 	/** the receiver that shows the photos too; null: only this tablet */
-	let receiver = $state<ConnectionInfo | null>(null);
+	let receiver = $state<CastTarget | null>(null);
 	/** how long a photo has to stay before the receiver gets it, so swiping through does not flood it */
 	const CAST_AFTER_MS = 600;
 
@@ -113,16 +120,14 @@
 		const p = photo;
 		if (!target || !p) return;
 		const id = setTimeout(() => {
-			casterOf(target)
-				.cast(target.id, {
-					connection,
-					kind: p.video ? 'video' : 'preview',
-					item: p.id,
-					title: p.name ?? formatDay(p.takenAt)
-				})
-				.catch((e) =>
-					notifier(target).error(`Could not show it on ${target.name}`, e, { key: 'cast' })
-				);
+			castTo(target, {
+				connection,
+				kind: p.video ? 'video' : 'preview',
+				item: p.id,
+				title: p.name ?? formatDay(p.takenAt)
+			}).catch((e) =>
+				notifier(target.connection).error(`Could not show it on ${target.name}`, e, { key: 'cast' })
+			);
 		}, CAST_AFTER_MS);
 		return () => clearTimeout(id);
 	});
@@ -140,9 +145,7 @@
 		return {
 			async refresh() {
 				if (!target || !p?.video) return;
-				const s = await casterOf(target)
-					.status(target.id)
-					.catch(() => undefined);
+				const s = await castStatus(target).catch(() => undefined);
 				if (receiver !== target || photo !== p) return;
 				receiverState = s && isCasting(s, connection, p.id) ? s.state : 'loading';
 			}
@@ -157,10 +160,7 @@
 
 	function stopReceiver() {
 		const target = receiver;
-		if (target)
-			casterOf(target)
-				.control(target.id, { do: 'stop' })
-				.catch(() => {});
+		if (target) void stopCast(target);
 	}
 
 	// closed: the receiver stops showing the photos
@@ -320,7 +320,7 @@
 			<CastButton
 				target={receiver}
 				class="bg-white/10 hover:bg-white/20 {receiver ? 'text-primary' : 'text-white'}"
-				onpick={(t: ConnectionInfo | null) => {
+				onpick={(t: CastTarget | null) => {
 					stopReceiver();
 					receiver = t;
 					poke();

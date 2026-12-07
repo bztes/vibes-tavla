@@ -6,13 +6,15 @@ import { scrobble } from './subsonic.remote';
 import { screen } from '#lib/screen.svelte.js';
 import { notifier } from '#lib/notifications.svelte.js';
 import {
-	casterOf,
+	castStatus,
+	castTo,
 	controlCast,
 	isCasting,
+	sameTarget,
 	type CastAction,
-	type CastMedia
+	type CastMedia,
+	type CastTarget
 } from '#lib/services/cast/index.js';
-import type { ConnectionInfo } from '#lib/integrations/types.js';
 import { coverUrl, streamUrl, type Song } from './types';
 
 /** How close to its end a song stopping on the receiver counts as played through, s. */
@@ -28,7 +30,7 @@ class Player {
 	duration = $state(0);
 	audio: HTMLAudioElement | null = null;
 	/** the receiver it plays on; null: this tablet */
-	receiver = $state<ConnectionInfo | null>(null);
+	receiver = $state<CastTarget | null>(null);
 	/** where the song goes on after moving between tablet and receiver, s; 0: from the start */
 	resumeAt = 0;
 
@@ -118,9 +120,9 @@ class Player {
 	#sent: Song | undefined;
 
 	/** Moves the music to a receiver, or back to this tablet (null), where it was. */
-	playOn(receiver: ConnectionInfo | null) {
+	playOn(receiver: CastTarget | null) {
 		const from = this.receiver;
-		if (from?.id === receiver?.id) return;
+		if (sameTarget(from, receiver)) return;
 		this.#control({ do: 'stop' });
 		this.receiver = receiver;
 		this.#heard = false;
@@ -154,12 +156,12 @@ class Player {
 		if (!receiver || !media) return;
 		const song = this.current;
 		try {
-			await casterOf(receiver).cast(receiver.id, media);
+			await castTo(receiver, media);
 			this.#sent = song;
 		} catch (e) {
 			if (this.receiver !== receiver) return;
 			this.playing = false;
-			notifier(receiver).error(`Could not play on ${receiver.name}`, e, { key: 'cast' });
+			notifier(receiver.connection).error(`Could not play on ${receiver.name}`, e, { key: 'cast' });
 		}
 	}
 
@@ -173,9 +175,7 @@ class Player {
 		const receiver = this.receiver;
 		const song = this.current;
 		if (!receiver || !song) return;
-		const s = await casterOf(receiver)
-			.status(receiver.id)
-			.catch(() => undefined);
+		const s = await castStatus(receiver).catch(() => undefined);
 		// something changed while asking
 		if (!s || this.receiver !== receiver || this.current !== song) return;
 		if (!isCasting(s, this.connection, song.id)) {

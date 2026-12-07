@@ -5,7 +5,7 @@
 	import { clock, player } from '../player.svelte';
 	import Cover from './Cover.svelte';
 	import CastButton from '#lib/services/cast/CastButton.svelte';
-	import type { ConnectionInfo } from '#lib/integrations/types.js';
+	import type { CastTarget } from '#lib/services/cast/index.js';
 
 	interface Props {
 		onqueue: () => void;
@@ -72,7 +72,7 @@
 			</Button>
 			<CastButton
 				target={player.receiver}
-				onpick={(receiver: ConnectionInfo | null) => player.playOn(receiver)}
+				onpick={(receiver: CastTarget | null) => player.playOn(receiver)}
 			/>
 		</div>
 
