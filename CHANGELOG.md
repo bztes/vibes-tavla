@@ -1,5 +1,29 @@
 # @bztes/vibes-tavla
 
+## 0.6.0
+
+### Minor Changes
+
+- [`2e8a66e`](https://github.com/bztes/vibes-tavla/commit/2e8a66e0a045df7dcc0e0bef14c8ddd471158f64) Thanks [@bztes](https://github.com/bztes)! - Calendar settings take each address in its own field, with buttons to add and remove one.
+
+- [`fa6784d`](https://github.com/bztes/vibes-tavla/commit/fa6784dc3aa34b9c08fc0cf3f89234a4bd2e8169) Thanks [@bztes](https://github.com/bztes)! - Calendar event reminders show as notifications on the tablets when they are due.
+
+- [`2181cb7`](https://github.com/bztes/vibes-tavla/commit/2181cb7456eece7638e738c5bea838fbe448e37c) Thanks [@bztes](https://github.com/bztes)! - Integrations register each part with its own service in `src/lib/services`, e.g. `tileService`.
+
+- [`40c5f7f`](https://github.com/bztes/vibes-tavla/commit/40c5f7fff0d74ce56f00512537b155ebc3281a0c) Thanks [@bztes](https://github.com/bztes)! - Open dashboards reload to a new version as soon as the server has one.
+
+- [`2181cb7`](https://github.com/bztes/vibes-tavla/commit/2181cb7456eece7638e738c5bea838fbe448e37c) Thanks [@bztes](https://github.com/bztes)! - The server holds reminders and new-photo notifications: closing one closes it on every tablet.
+
+### Patch Changes
+
+- [`e340831`](https://github.com/bztes/vibes-tavla/commit/e3408310ea250df573e85a1ffbf5afee7e1c7880) Thanks [@bztes](https://github.com/bztes)! - The Android app forgets the old server's page history when a new server is set.
+
+- [`cabe6eb`](https://github.com/bztes/vibes-tavla/commit/cabe6eb46ea12f3896706b1a9218090ebbbf64d8) Thanks [@bztes](https://github.com/bztes)! - Calendar addresses are stored as a list; a migration converts existing calendars.
+
+- [`724e10a`](https://github.com/bztes/vibes-tavla/commit/724e10afc27cb2d5e542e9ee64550033522858e9) Thanks [@bztes](https://github.com/bztes)! - The Android app's real screen off works again; the page no longer keeps the screen on.
+
+- [`2181cb7`](https://github.com/bztes/vibes-tavla/commit/2181cb7456eece7638e738c5bea838fbe448e37c) Thanks [@bztes](https://github.com/bztes)! - Timers and alarms changed on one tablet show on the others at once, without fast polling.
+
 ## 0.5.1
 
 ### Patch Changes
