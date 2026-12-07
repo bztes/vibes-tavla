@@ -1,5 +1,11 @@
 # @bztes/vibes-tavla
 
+## 0.7.1
+
+### Patch Changes
+
+- [`937046f`](https://github.com/bztes/vibes-tavla/commit/937046ff535b913cc4a2021e726aeecbab6696b6) Thanks [@bztes](https://github.com/bztes)! - Music on a DLNA receiver now shows its position, and pause, seek and previous work.
+
 ## 0.7.0
 
 ### Minor Changes
