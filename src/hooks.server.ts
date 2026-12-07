@@ -5,6 +5,7 @@ import { building } from '$app/env';
 import { ensureDb } from '#lib/server/db/index.js';
 import { extendUnlock } from '#lib/server/auth.js';
 import { useDevice } from '#lib/server/device.js';
+import { startWatching } from '#lib/services/watch/watch.server.js';
 import {
 	SESSION_COOKIE,
 	STAGE_PATHS,
@@ -14,6 +15,15 @@ import {
 } from '#lib/server/login.js';
 import { DEVICE_DEFAULTS } from '#lib/types.js';
 
+// every integration that has a server side registers its parts with the server's services as it
+// loads: each folder's index.server.ts, loaded by glob so a new integration only adds its folder
+import.meta.glob(
+	['/src/lib/integrations/*/index.server.ts', '/src/lib/plugins/*/index.server.ts'],
+	{
+		eager: true
+	}
+);
+
 /** A remote function's input failed its schema: its first message, for the form that sent it. */
 export const handleError: HandleServerError = ({ kind, issues }) => {
 	if (kind === 'validation' && issues[0]) return { message: issues[0].message };
@@ -22,6 +32,7 @@ export const handleError: HandleServerError = ({ kind, issues }) => {
 export const init: ServerInit = async () => {
 	if (building) return;
 	await ensureDb();
+	startWatching();
 };
 
 const PUBLIC = ['/login', '/setup'];

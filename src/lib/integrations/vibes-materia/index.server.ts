@@ -2,7 +2,7 @@
 import type { HubAction, HubState, Node, Scene } from './types';
 import { CLUSTER } from './types';
 import { ServiceError, baseUrl, fetchService } from '#lib/server/integrations/http.js';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
 
 export interface MateriaConfig {
 	url: string;

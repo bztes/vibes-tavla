@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import type { SettingsProps } from '../registry';
+	import type { SettingsProps } from '#lib/services/settings/index.js';
 	import {
 		getCalendarSettings,
 		saveCalendarSettings,
@@ -8,9 +8,9 @@
 	} from './calendar.remote';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
-	import SecretField from '#lib/components/settings/SecretField.svelte';
-	import SettingsForm from '#lib/components/settings/SettingsForm.svelte';
-	import type { Status } from '#lib/components/settings/types.js';
+	import SecretField from '#lib/services/settings/SecretField.svelte';
+	import SettingsForm from '#lib/services/settings/SettingsForm.svelte';
+	import type { Status } from '#lib/services/settings/types.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { errorMessage } from '#lib/notifications.svelte.js';
 	import { Plus, X } from '@lucide/svelte';

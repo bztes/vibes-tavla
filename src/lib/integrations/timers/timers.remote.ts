@@ -12,16 +12,20 @@ import {
 	timersOf
 } from './index.server';
 import { MAX_DURATION, type TimersConfig } from './types';
-import { SettingsBase, ownSettings, setSettings } from '#lib/server/integrations/settings.js';
+import { SettingsBase, ownSettings, setSettings } from '#lib/services/settings/settings.server.js';
 import { text } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
+import { publish } from '#lib/server/events.js';
 
 // Public like the dashboard itself: anyone at a tablet can set a timer.
 
 /** The timers and alarms, with the server's clock. */
 export const getTimers = query(v.string(), (id) => timersOf(id));
 
-/** Every change answers with the fresh state (single-flight), so the tablet that made it sees it at once. */
+/**
+ * Every change answers with the fresh state (single-flight), so the tablet that made it sees it
+ * at once; the others learn of it by an event (see `change`).
+ */
 const refreshed = (id: string) =>
 	getTimers(id)
 		.refresh()
@@ -111,7 +115,8 @@ export const saveTimersSettings = command(
 		const id = await setSettings('timers', { ...s, config });
 		if (s.id) {
 			void getTimersSettings(s.id).refresh();
-			void getTimers(s.id).refresh();
+			// the ring and snooze minutes are in the timers the tablets have
+			publish(s.id);
 		}
 		return id;
 	}

@@ -39,7 +39,7 @@ export type Ringing =
 
 /**
  * The timers and alarms of a connection, with the time to the second (on the server's clock)
- * and what rings. Call it in a component's script. The connection's <Services> keeps them fresh.
+ * and what rings. Call it in a component's script. The connection's <Resident> keeps them fresh.
  */
 export function liveTimers(connection: () => string) {
 	const query = $derived(getTimers(connection()));

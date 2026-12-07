@@ -10,7 +10,9 @@ import type { CalendarData, CalendarEvent, CalendarInfo } from './types';
 import { ServiceError, fetchService } from '#lib/server/integrations/http.js';
 import { expandIcs, hexColor, knownZone, type ParsedEvent } from './ical.server';
 import { cachedState, type Cached } from '#lib/server/integrations/state.js';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
+import { watchService } from '#lib/services/watch/index.server.js';
+import { watchReminders } from './reminders.server';
 
 export interface CalendarConfig {
 	/** ICS feeds and CalDAV addresses, shown together */
@@ -320,3 +322,6 @@ export async function checkCalendarConnection(config: CalendarConfig) {
 
 export const calendarOf = async (id: string) =>
 	calendarFor(id, (await getSettings<CalendarConfig>(id, 'calendar')).config);
+
+// a function, as reminders.server imports this module back
+watchService.register('calendar', (id) => watchReminders(id));

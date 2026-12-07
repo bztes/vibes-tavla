@@ -9,8 +9,8 @@ import type {
 	Song
 } from './types';
 import { ServiceError, baseUrl, fetchService } from '#lib/server/integrations/http.js';
-import { register } from '#lib/server/integrations/register.js';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { mediaService } from '#lib/services/media/index.server.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
 
 export interface SubsonicConfig {
 	url: string;
@@ -167,19 +167,16 @@ export async function checkSubsonicConnection(config: SubsonicConfig) {
 	return 'Connected to the music server';
 }
 
-register({
-	id: 'subsonic',
-	media: (config, kind, item, url) => {
-		const s = new Subsonic(config as unknown as SubsonicConfig);
-		const isError = (res: Response) => !!res.headers.get('content-type')?.includes('json');
-		if (kind === 'stream') return { url: s.url('stream', { id: item }), isError };
-		if (kind === 'cover') {
-			const size = Math.min(1200, Math.max(32, Number(url.searchParams.get('size')) || 300));
-			return {
-				url: s.url('getCoverArt', { id: item, size }),
-				isError,
-				cache: 'public, max-age=86400'
-			};
-		}
+mediaService.register('subsonic', (config, kind, item, url) => {
+	const s = new Subsonic(config as unknown as SubsonicConfig);
+	const isError = (res: Response) => !!res.headers.get('content-type')?.includes('json');
+	if (kind === 'stream') return { url: s.url('stream', { id: item }), isError };
+	if (kind === 'cover') {
+		const size = Math.min(1200, Math.max(32, Number(url.searchParams.get('size')) || 300));
+		return {
+			url: s.url('getCoverArt', { id: item, size }),
+			isError,
+			cache: 'public, max-age=86400'
+		};
 	}
 });

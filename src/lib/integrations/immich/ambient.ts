@@ -22,5 +22,5 @@ export const tilePhotos = (connection: ConnectionInfo) =>
 	inOrder(connection.id, getFrame(connection.id).current?.photos ?? []);
 
 /** The pinned albums' photos for the ambient screen, asked for anew. */
-export const ambientPhotos = async (connection: ConnectionInfo) =>
+export const wallpaper = async (connection: ConnectionInfo) =>
 	inOrder(connection.id, await getAmbientPhotos(connection.id));

@@ -27,9 +27,6 @@ export function layers<T>(name: string): T[] {
 		.map((l) => l.value as T);
 }
 
-/** The value of the top layer with this name; undefined while none is open. */
-export const layer = <T>(name: string): T | undefined => layers<T>(name).at(-1);
-
 /** Opens a layer on top of the open ones. */
 export function openLayer(name: string, value: unknown = true) {
 	// kept in the history: plain data only, not the proxies of reactive state

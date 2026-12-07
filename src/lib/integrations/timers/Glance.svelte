@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { AlarmClock, Timer } from '@lucide/svelte';
-	import AmbientTap from '#lib/components/dash/AmbientTap.svelte';
+	import AmbientTap from '#lib/services/glance/AmbientTap.svelte';
 	import type { ConnectionInfo } from '../types';
 	import { liveTimers } from './live.svelte';
 	import { clockLabel, timerCaption, timerLeft } from './types';

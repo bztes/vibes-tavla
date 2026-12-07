@@ -6,7 +6,7 @@
 import type { Units, Weather } from './types';
 import { ServiceError, fetchService } from '#lib/server/integrations/http.js';
 import { cachedState, type Cached } from '#lib/server/integrations/state.js';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
 
 export interface WeatherConfig {
 	location: string;

@@ -7,7 +7,7 @@ import {
 	ownSettings,
 	setSettings,
 	keepSecret
-} from '#lib/server/integrations/settings.js';
+} from '#lib/services/settings/settings.server.js';
 import { text } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
 

@@ -6,11 +6,11 @@ import {
 	ownSettings,
 	setSettings,
 	keepSecret
-} from '#lib/server/integrations/settings.js';
+} from '#lib/services/settings/settings.server.js';
 import { text, address } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
 import { service } from '#lib/server/integrations/http.js';
-import { frameOf, markSeen, newsSince, pin, sync, unpin } from './pins.server';
+import { frameOf, markSeen, pin, sync, unpin } from './pins.server';
 
 const id = v.string();
 const page = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -42,7 +42,7 @@ export const searchPhotos = query(
 			: service(async () => (await immichOf(p.connection)).search(p.query, p.page, PAGE_SIZE))
 );
 
-/** Every photo and video of an album, newest first; for the photo viewer. */
+/** Every photo and video of an album, newest first; for showing the new photos. */
 export const getAlbumAssets = query(v.object({ connection: id, album: id }), async (p) =>
 	service(async () => (await immichOf(p.connection)).allAssets(p.album))
 );
@@ -56,39 +56,16 @@ export const getAmbientPhotos = command(id, async (connection) => {
 	return (await frameOf(connection)).photos;
 });
 
+// the tablets, this one too, learn of the changes below by an event and ask for the frame anew
+
 /** The new photos were looked at: the home tile and the ambient screen stop counting them. */
-export const markPhotosSeen = command(id, async (connection) => {
-	await markSeen(connection);
-	void getFrame(connection).refresh();
-});
+export const markPhotosSeen = command(id, (connection) => markSeen(connection));
 
 const pinInput = v.object({ connection: id, album: id });
 
-export const pinAlbum = command(pinInput, async (p) => {
-	await service(() => pin(p.connection, p.album));
-	void getFrame(p.connection).refresh();
-});
+export const pinAlbum = command(pinInput, (p) => service(() => pin(p.connection, p.album)));
 
-export const unpinAlbum = command(pinInput, async (p) => {
-	await unpin(p.connection, p.album);
-	void getFrame(p.connection).refresh();
-});
-
-/**
- * Looks for new photos in the pinned albums. Tablets call it every minute with the cursor of
- * their last call and get what was added since; without a cursor they only get one. With the
- * `seenAt` of their last call, the frame comes along only when it changed.
- */
-export const checkPinned = command(
-	v.object({ connection: id, since: v.optional(v.number()), seenAt: v.optional(v.number()) }),
-	async (p) => {
-		await service(() => sync(p.connection));
-		const result = await newsSince(p.connection, p.since);
-		// another tablet may have looked at the new photos
-		if (result.news.length || result.seenAt !== p.seenAt) void getFrame(p.connection).refresh();
-		return result;
-	}
-);
+export const unpinAlbum = command(pinInput, (p) => unpin(p.connection, p.album));
 
 // ---- settings ----
 

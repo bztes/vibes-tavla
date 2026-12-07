@@ -1,7 +1,7 @@
 <!-- Home screen: what is left of today, or the next day with events. -->
 <script lang="ts">
 	import type { ConnectionInfo } from '../types';
-	import HomeTile from '#lib/components/dash/HomeTile.svelte';
+	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import { liveCalendar } from './live.svelte';
 	import { relativeDay, spanLabel } from './types';

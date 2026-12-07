@@ -1,23 +1,28 @@
 /** The shapes shared by every integration, on the client and the server. */
-import type { IconKey } from '#lib/icons.js';
-
-/** What an integration says about itself, as the first thing its `index.ts` registers. */
-export interface IntegrationInfo {
-	/** the integration's id, the name of its folder: lowercase letters, digits and dashes */
-	id: string;
-	label: string;
-	/** one sentence for the list of integrations */
-	description: string;
-	/** an icon of `#lib/icons.ts` */
-	icon: IconKey;
-	/** the plugin's own version (plugins only) */
-	version?: string;
-	/** the versions of vibes-tavla the plugin works with, a semver range (plugins only) */
-	app?: string;
-}
 
 /** The id of an integration; a stored connection can name one this build does not have. */
 export type IntegrationId = string;
+
+/** A notification's button: a link within the dashboard. */
+export interface NotificationAction {
+	label: string;
+	href: string;
+}
+
+/** A notification of the server, open on every tablet that shows its connection. */
+export interface NotificationInfo {
+	id: string;
+	/** the connection's id */
+	connection: string;
+	title: string;
+	description: string | null;
+	/** URL of a picture shown in place of the icon, e.g. a new photo */
+	image: string | null;
+	/** where a tap on it leads */
+	action: NotificationAction | null;
+	/** epoch ms; a newer one rings again */
+	updatedAt: number;
+}
 
 /** What every tablet gets to know about a connection. */
 export interface ConnectionInfo {

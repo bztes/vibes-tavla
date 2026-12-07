@@ -1,3 +1,11 @@
+<script module lang="ts">
+	// every integration (an installed plugin too) registers itself with the services as it loads:
+	// each folder's index.ts, loaded by glob so a new integration only adds its folder
+	import.meta.glob(['/src/lib/integrations/*/index.ts', '/src/lib/plugins/*/index.ts'], {
+		eager: true
+	});
+</script>
+
 <script lang="ts">
 	import { page, updated } from '$app/state';
 	import { listConnections } from '#lib/remote/connections.remote.js';
@@ -10,8 +18,9 @@
 	import Ambient from '#lib/components/dash/Ambient.svelte';
 	import HomeScreen from '#lib/components/dash/HomeScreen.svelte';
 	import ScreenOff from '#lib/components/dash/ScreenOff.svelte';
-	import ConnectionView from '#lib/integrations/ConnectionView.svelte';
-	import { SERVICES } from '#lib/integrations/registry.js';
+	import Notifications from '#lib/components/dash/Notifications.svelte';
+	import ConnectionView from '#lib/services/view/ConnectionView.svelte';
+	import Residents from '#lib/services/resident/Residents.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -121,9 +130,9 @@
 	{@render children()}
 </div>
 
-{#each SERVICES as { integration, Services } (integration)}
-	<Services connections={connections.filter((i) => i.integration === integration)} />
-{/each}
+<Residents {connections} />
+
+<Notifications {connections} />
 
 <Ambient {connections} />
 

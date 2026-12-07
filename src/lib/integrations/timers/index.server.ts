@@ -4,8 +4,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { error } from '@sveltejs/kit';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
 import { readState, updateState } from '#lib/server/integrations/state.js';
+import { publish } from '#lib/server/events.js';
 import {
 	MAX_ALARMS,
 	MAX_DURATION,
@@ -33,10 +34,15 @@ export async function timersOf(id: string): Promise<TimersData> {
 	return { ...withLists(state), ...config, serverNow: Date.now() };
 }
 
-/** Changes the state of a timers connection; 404 if it is gone or of another integration. */
+/**
+ * Changes the state of a timers connection, and tells the tablets; 404 if it is gone or of
+ * another integration.
+ */
 async function change<R>(id: string, edit: (s: TimersState) => R): Promise<R> {
 	await getSettings(id, 'timers');
-	return updateState<TimersState, R>(id, (s) => edit(withLists(s)));
+	const result = await updateState<TimersState, R>(id, (s) => edit(withLists(s)));
+	publish(id);
+	return result;
 }
 
 function find<T extends { id: string }>(list: T[], id: string, what: string) {

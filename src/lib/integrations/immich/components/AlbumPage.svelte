@@ -1,9 +1,10 @@
 <!-- An album: its photos, and pinning it to the picture frame. -->
 <script lang="ts">
 	import { Pin, PinOff, Users } from '@lucide/svelte';
-	import { getAlbumPhotos, getFrame, getPhotoAlbum, pinAlbum, unpinAlbum } from '../immich.remote';
+	import { getAlbumPhotos, getPhotoAlbum, pinAlbum, unpinAlbum } from '../immich.remote';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { notifier } from '#lib/notifications.svelte.js';
+	import { liveFrame } from '../frame.svelte';
 	import type { ConnectionInfo } from '../../types';
 	import { formatRange } from '../types';
 	import PhotoGrid from './PhotoGrid.svelte';
@@ -12,7 +13,7 @@
 
 	const notify = $derived(notifier(connection));
 	const album = $derived(await getPhotoAlbum({ connection: connection.id, album: id }));
-	const pins = $derived(getFrame(connection.id));
+	const pins = liveFrame(() => connection.id);
 	const pinned = $derived(pins.current?.pins.some((p) => p.album === id) ?? false);
 	let busy = $state(false);
 

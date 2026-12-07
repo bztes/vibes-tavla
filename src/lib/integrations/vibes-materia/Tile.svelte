@@ -3,7 +3,7 @@
 	import { poll } from '../poll.svelte.js';
 	import { getHubState } from './vibes-materia.remote';
 	import type { ConnectionInfo } from '../types';
-	import HomeTile from '#lib/components/dash/HomeTile.svelte';
+	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 

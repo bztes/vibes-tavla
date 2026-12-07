@@ -4,7 +4,7 @@
 	import { flip } from 'svelte/animate';
 	import { iconFor } from '#lib/icons.js';
 	import {
-		dismiss,
+		close,
 		pauseToasts,
 		resumeToasts,
 		toasts,
@@ -27,7 +27,7 @@
 	};
 
 	async function run(t: Toast) {
-		dismiss(t.id);
+		close(t.id);
 		await t.action?.run();
 	}
 </script>
@@ -85,7 +85,7 @@
 			{/if}
 			<button
 				class="relative rounded-full p-0.5 text-muted hover:text-fg"
-				onclick={() => dismiss(t.id)}
+				onclick={() => close(t.id)}
 				aria-label="Dismiss"
 			>
 				<X class="size-3.5" />

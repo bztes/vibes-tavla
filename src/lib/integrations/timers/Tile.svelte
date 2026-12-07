@@ -1,7 +1,7 @@
 <!-- Home screen: the timers counting down, or the next alarm. -->
 <script lang="ts">
 	import type { ConnectionInfo } from '../types';
-	import HomeTile from '#lib/components/dash/HomeTile.svelte';
+	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import { liveTimers } from './live.svelte';
 	import { clockLabel, timerCaption, timerLeft, untilLabel } from './types';

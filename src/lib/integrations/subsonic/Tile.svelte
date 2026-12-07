@@ -1,7 +1,7 @@
 <!-- Home screen: the song this server plays, on its cover. -->
 <script lang="ts">
 	import type { ConnectionInfo } from '../types';
-	import HomeTile from '#lib/components/dash/HomeTile.svelte';
+	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import { player } from './player.svelte';
 	import Cover from './components/Cover.svelte';
 

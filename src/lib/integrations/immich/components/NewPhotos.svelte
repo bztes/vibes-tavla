@@ -1,18 +1,48 @@
 <!--
 	The new photos of the pinned albums (the "new" of the home tile), newest first, in a row. A tap
-	shows only them in the viewer, at the one tapped. Nothing while there are none.
+	shows only them full screen, album after album, at the one tapped. Shown, they are seen, on all
+	tablets. Nothing while there are none.
 -->
 <script lang="ts">
-	import { getFrame } from '../immich.remote';
+	import { closeLayer, layers, openLayer } from '#lib/layers.svelte.js';
+	import { getAlbumAssets, markPhotosSeen } from '../immich.remote';
+	import { liveFrame } from '../frame.svelte';
 	import type { ConnectionInfo } from '../../types';
-	import { freshAlbums, freshPhotos } from '../types';
-	import { viewer } from '../viewer.svelte';
+	import { freshAlbums, freshPhotos, unseenPhotos, type Frame } from '../types';
+	import FullscreenBoundary from './FullscreenBoundary.svelte';
+	import Lightbox from './Lightbox.svelte';
 	import Thumb from './Thumb.svelte';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
-	const frame = $derived(getFrame(connection.id).current);
+	const query = liveFrame(() => connection.id);
+	const frame = $derived(query.current);
 	const fresh = $derived(freshPhotos(frame?.photos ?? []));
+
+	// full screen is a layer: back closes it
+	const key = $props.id();
+	const viewing = $derived(
+		layers<{ key: string; at: string }>('photo').findLast((v) => v.key === key)
+	);
+	const close = () => closeLayer('photo', (v) => (v as { key?: string }).key === key);
+	/** the photo shown full screen, once gone through; at the one tapped before */
+	let current = $state<string>();
+
+	/** the new photos, each with the name of its album; one removed from the album since is gone */
+	async function load(frame: Frame) {
+		const albums = await Promise.all(
+			freshAlbums(frame).map(async (a) => {
+				const all = await getAlbumAssets({ connection: connection.id, album: a.album });
+				const only = new Set(a.only);
+				return all.filter((p) => only.has(p.id)).map((p) => ({ ...p, album: a.name }));
+			})
+		);
+		return albums.flat();
+	}
+
+	$effect(() => {
+		if (frame && unseenPhotos(frame).length) void markPhotosSeen(connection.id).catch(() => {});
+	});
 </script>
 
 {#if fresh.length}
@@ -25,13 +55,42 @@
 				<button
 					class="shrink-0 transition-transform active:scale-[0.97]"
 					aria-label="Show new photo"
-					onclick={() =>
-						frame &&
-						viewer.show({ connection, albums: freshAlbums(frame), at: [p.id], seen: true })}
+					onclick={() => {
+						current = undefined;
+						openLayer('photo', { key, at: p.id });
+					}}
 				>
 					<Thumb connection={connection.id} asset={p.id} class="size-28 rounded-2xl md:size-32" />
 				</button>
 			{/each}
 		</div>
 	</section>
+{/if}
+
+{#if viewing && frame}
+	{#key viewing}
+		<FullscreenBoundary onclose={close}>
+			{@const photos = await load(frame)}
+			{@const index = Math.max(
+				0,
+				photos.findIndex((p) => p.id === (current ?? viewing.at))
+			)}
+			{#if photos.length}
+				<Lightbox
+					connection={connection.id}
+					{photos}
+					album={photos[index].album}
+					bind:index={() => index, (i) => (current = photos[i]?.id)}
+					onclose={close}
+				/>
+			{:else}
+				<button
+					class="fixed inset-0 z-[45] grid place-items-center bg-black text-white/70"
+					onclick={close}
+				>
+					The photos are no longer there.
+				</button>
+			{/if}
+		</FullscreenBoundary>
+	{/key}
 {/if}

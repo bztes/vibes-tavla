@@ -37,7 +37,7 @@ export interface FramePhoto {
 	/** ms; when the dashboard first saw it in the album */
 	seenAt: number;
 	/** added after the album was pinned */
-	news: boolean;
+	added: boolean;
 }
 
 /** The pinned albums and their photos, from `getFrame`. */
@@ -68,13 +68,13 @@ export const photoUrl = (
 /** Photos added this recently count as new: the frame shows them first. */
 export const FRESH_MS = 7 * 24 * 3600_000;
 
-export const isFresh = (p: FramePhoto, now = Date.now()) => p.news && now - p.seenAt < FRESH_MS;
+export const isFresh = (p: FramePhoto, now = Date.now()) => p.added && now - p.seenAt < FRESH_MS;
 
 /** The new photos (see `isFresh`), newest first. */
 export const freshPhotos = (photos: FramePhoto[]) =>
 	photos.filter((p) => isFresh(p)).sort((a, b) => b.seenAt - a.seenAt);
 
-/** The new photos of the pinned albums for the viewer, the album of the newest first. */
+/** The new photos of the pinned albums to show full screen, the album of the newest first. */
 export function freshAlbums(frame: Frame) {
 	// newest first, so the albums come in the order of their newest photo
 	const byPin = new Map<string, string[]>();
@@ -91,6 +91,21 @@ export function freshAlbums(frame: Frame) {
 
 /** "1 new photo", "3 new photos". */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What the notification of new photos in a pinned album counts, as `data`. */
+export interface NewPhotosData {
+	photos: number;
+	videos: number;
+}
+
+/** "3 new photos and 1 new video". */
+export const newPhotosLabel = ({ photos, videos }: NewPhotosData) =>
+	[
+		photos ? count(photos, 'new photo', 'new photos') : '',
+		videos ? count(videos, 'new video', 'new videos') : ''
+	]
+		.filter(Boolean)
+		.join(' and ');
 
 /** Immich gives local times without a zone; read them as UTC and format them as UTC. */
 const parse = (iso: string) =>

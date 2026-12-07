@@ -3,7 +3,7 @@
 	are empty.
 -->
 <script lang="ts">
-	import AmbientTap from '#lib/components/dash/AmbientTap.svelte';
+	import AmbientTap from '#lib/services/glance/AmbientTap.svelte';
 	import type { ConnectionInfo } from '../types';
 	import { liveCalendar } from './live.svelte';
 	import { addDays, isNow, spanLabel, type CalendarEvent } from './types';

@@ -35,15 +35,25 @@ interface Settings<C> {
 	config: C;
 }
 
+/** The device of the request; none outside of one (the server's own work, see `#lib/services/watch/watch.server`). */
+function requestDevice() {
+	try {
+		return getRequestEvent().locals.device;
+	} catch {
+		return null;
+	}
+}
+
 /**
  * The settings of a connection; 404 if there is none, it is not of `integration`, or it is hidden
- * for the user on this device (unless settings are unlocked, to change it).
+ * for the user on this device (unless settings are unlocked, to change it). Outside of a request,
+ * for the server's own work, every connection's.
  */
 export async function getSettings<C>(
 	id: string,
 	integration?: IntegrationId
 ): Promise<Settings<C> & { integration: string }> {
-	const here = getRequestEvent().locals.device;
+	const here = requestDevice();
 	const [row] = await db
 		.select({
 			integration: connection.integration,

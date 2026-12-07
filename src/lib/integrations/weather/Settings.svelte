@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { SettingsProps } from '../registry';
+	import type { SettingsProps } from '#lib/services/settings/index.js';
 	import { getWeatherSettings, saveWeatherSettings, checkWeatherSettings } from './weather.remote';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
-	import SettingsForm from '#lib/components/settings/SettingsForm.svelte';
-	import type { Status } from '#lib/components/settings/types.js';
+	import SettingsForm from '#lib/services/settings/SettingsForm.svelte';
+	import type { Status } from '#lib/services/settings/types.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { errorMessage } from '#lib/notifications.svelte.js';
 

@@ -1,7 +1,8 @@
 <!-- The new photos, then all albums, the pinned ones first. -->
 <script lang="ts">
 	import { Pin } from '@lucide/svelte';
-	import { getFrame, getPhotoAlbums } from '../immich.remote';
+	import { getPhotoAlbums } from '../immich.remote';
+	import { liveFrame } from '../frame.svelte';
 	import type { ConnectionInfo } from '../../types';
 	import type { PhotoAlbum } from '../types';
 	import Thumb from './Thumb.svelte';
@@ -15,7 +16,7 @@
 	let { connection, onopen }: Props = $props();
 
 	const albums = $derived(await getPhotoAlbums(connection.id));
-	const pins = $derived(getFrame(connection.id));
+	const pins = liveFrame(() => connection.id);
 	const pinnedIds = $derived(new Set(pins.current?.pins.map((p) => p.album)));
 	const pinned = $derived(albums.filter((a) => pinnedIds.has(a.id)));
 	const others = $derived(albums.filter((a) => !pinnedIds.has(a.id)));

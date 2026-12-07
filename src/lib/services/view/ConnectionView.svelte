@@ -1,8 +1,8 @@
 <!-- The full-screen view of one connection. -->
 <script lang="ts">
 	import { CloudOff } from '@lucide/svelte';
-	import type { ConnectionInfo } from './types';
-	import { partsOf } from './registry';
+	import type { ConnectionInfo } from '#lib/integrations/types.js';
+	import { viewService } from './index';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import { setShown } from '#lib/shown.svelte.js';
 
@@ -10,7 +10,7 @@
 
 	setShown(() => shown);
 
-	const View = $derived(partsOf(connection.integration)?.View);
+	const View = $derived(viewService.of(connection.integration));
 </script>
 
 <div class="absolute inset-0 overflow-hidden">

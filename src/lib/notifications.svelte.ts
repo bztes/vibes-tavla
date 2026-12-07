@@ -44,6 +44,10 @@ export interface ToastOptions {
 	duration?: number;
 	/** One button, e.g. Undo or Retry. The toast closes after it ran. */
 	action?: ToastAction;
+	/** Called when someone closes it, with its X or its action; not when it goes by itself. */
+	onclose?: () => void;
+	/** Shows it without the chime and without turning the screen on. */
+	silent?: boolean;
 }
 
 export interface Toast {
@@ -55,6 +59,7 @@ export interface Toast {
 	source?: ToastSource;
 	key?: string;
 	action?: ToastAction;
+	onclose?: () => void;
 }
 
 export interface ToastHandle {
@@ -127,6 +132,13 @@ export function dismiss(id: number) {
 	if (i !== -1) toasts.splice(i, 1);
 }
 
+/** Someone closed the toast: it goes, and tells whoever sent it. */
+export function close(id: number) {
+	const t = toasts.find((t) => t.id === id);
+	dismiss(id);
+	t?.onclose?.();
+}
+
 export function dismissAll() {
 	for (const t of [...toasts]) dismiss(t.id);
 }
@@ -149,7 +161,8 @@ function put(id: number | undefined, o: ToastOptions): ToastHandle {
 		image: o.image,
 		source: o.source,
 		key: o.key,
-		action: o.action
+		action: o.action,
+		onclose: o.onclose
 	};
 
 	let i = id === undefined ? -1 : toasts.findIndex((t) => t.id === id);
@@ -157,7 +170,7 @@ function put(id: number | undefined, o: ToastOptions): ToastHandle {
 
 	if (i !== -1) {
 		// a repeat by key rings again; an update by handle only when its tone changed
-		if (id === undefined || toasts[i].tone !== tone) ring(tone);
+		if (!o.silent && (id === undefined || toasts[i].tone !== tone)) ring(tone);
 		item.id = toasts[i].id;
 		toasts[i] = item;
 	} else if (id !== undefined) {
@@ -165,7 +178,7 @@ function put(id: number | undefined, o: ToastOptions): ToastHandle {
 	} else {
 		item.id = next++;
 		toasts.push(item);
-		ring(tone);
+		if (!o.silent) ring(tone);
 		while (toasts.length > MAX_SHOWN) dismiss(toasts[0].id);
 	}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LATE_MS, dueAt, remindersOf } from './reminders';
+import { LATE_MS, dueBetween, remindersOf } from './reminders';
 import type { CalendarEvent } from './types';
 
 const MIN = 60_000;
@@ -38,17 +38,23 @@ describe('remindersOf', () => {
 	});
 });
 
-describe('dueAt', () => {
+describe('dueBetween', () => {
 	const list = remindersOf([timed]);
+	const due = (since: number, now: number) => dueBetween(list, since, now).map((r) => r.at);
 
-	it('is due from its time until it is too late, and says when the next one is', () => {
-		expect(dueAt(list, T - 16 * MIN)).toEqual({ due: [], next: T - 15 * MIN });
-		expect(dueAt(list, T - 15 * MIN).due.map((r) => r.at)).toEqual([T - 15 * MIN]);
-		expect(dueAt(list, T - 15 * MIN + LATE_MS).due).toEqual([]);
+	it('is due once its time came since the last look', () => {
+		expect(due(T - 20 * MIN, T - 16 * MIN)).toEqual([]);
+		expect(due(T - 16 * MIN, T - 15 * MIN)).toEqual([T - 15 * MIN]);
+		// the next look does not bring it again
+		expect(due(T - 15 * MIN, T - 14 * MIN)).toEqual([]);
+	});
+
+	it('catches up on what was missed, unless it is too late', () => {
+		expect(due(T - 60 * MIN, T - 15 * MIN + LATE_MS - 1)).toEqual([T - 15 * MIN]);
+		expect(due(T - 60 * MIN, T - 15 * MIN + LATE_MS)).toEqual([]);
 	});
 
 	it('reminds at the end of an event', () => {
-		expect(dueAt(list, T + 60 * MIN).due.map((r) => r.at)).toEqual([T + 60 * MIN]);
-		expect(dueAt(list, T + 60 * MIN).next).toBe(Infinity);
+		expect(due(T + 59 * MIN, T + 60 * MIN)).toEqual([T + 60 * MIN]);
 	});
 });

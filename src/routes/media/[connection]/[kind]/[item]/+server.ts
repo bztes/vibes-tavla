@@ -1,11 +1,11 @@
 /**
  * Media of a connection (songs and covers of Subsonic, thumbnails and videos of Immich).
  * The dashboard adds the credentials, so they never reach the browser. What each integration
- * serves is its `media` (see `#lib/server/integrations/types`).
+ * serves is the `media` it registered (`#lib/services/media`).
  */
 import { error } from '@sveltejs/kit';
-import { serverOf } from '#lib/server/integrations/index.js';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { mediaService } from '#lib/services/media/index.server.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
 import { fetchService, service } from '#lib/server/integrations/http.js';
 import type { RequestHandler } from './$types';
 
@@ -22,7 +22,7 @@ const PASS_ON = [
 export const GET: RequestHandler = async ({ params, request, url }) => {
 	const { integration, config } = await getSettings<Record<string, string>>(params.connection);
 	const target =
-		serverOf(integration)?.media?.(config, params.kind, params.item, url) ??
+		mediaService.of(integration)?.(config, params.kind, params.item, url) ??
 		error(404, 'Not found');
 
 	const range = request.headers.get('range');

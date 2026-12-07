@@ -1,5 +1,5 @@
 /**
- * The music player of this tablet. One `<audio>` (its Services, in the dashboard layout) plays it,
+ * The music player of this tablet. One `<audio>` (its Resident, in the dashboard layout) plays it,
  * so music keeps going while another view is open.
  */
 import { scrobble } from './subsonic.remote';

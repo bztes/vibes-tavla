@@ -5,7 +5,8 @@ import {
 	integer,
 	primaryKey,
 	sqliteTable,
-	text
+	text,
+	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
 import {
 	DEVICE_DEFAULTS,
@@ -14,6 +15,7 @@ import {
 	type ScreenOffAfter,
 	type ThemeChoice
 } from '#lib/types.js';
+import type { NotificationAction } from '#lib/integrations/types.js';
 
 const id = () =>
 	text('id')
@@ -28,7 +30,7 @@ const createdAt = () =>
 /** A connected service (Vibes Materia hub, Subsonic server …) shown as a view in the dock. */
 export const connection = sqliteTable('connection', {
 	id: id(),
-	/** id of an integration, as it registers itself (`#lib/integrations/register.ts`) */
+	/** id of an integration, as it registers itself (`#lib/services/integration`) */
 	integration: text('integration').notNull(),
 	name: text('name').notNull(),
 	/** key of an icon in `#lib/icons.ts` */
@@ -171,4 +173,34 @@ export const userDeviceConnection = sqliteTable(
 		}).onDelete('cascade'),
 		index('user_device_connection_connection').on(t.connectionId)
 	]
+);
+
+/**
+ * A notification that is open on every device that shows its connection, until someone closes it
+ * on one of them (see `#lib/server/notifications.ts`).
+ */
+export const notification = sqliteTable(
+	'notification',
+	{
+		id: id(),
+		connectionId: text('connection_id')
+			.notNull()
+			.references(() => connection.id, { onDelete: 'cascade' }),
+		/** what it is about, unique within the connection, e.g. `reminder:<event>|<at>` */
+		key: text('key').notNull(),
+		title: text('title').notNull(),
+		description: text('description'),
+		/** URL of a picture shown in place of the icon, e.g. a new photo */
+		image: text('image'),
+		/** where a tap on it leads */
+		action: text('action', { mode: 'json' }).$type<NotificationAction>(),
+		/** the integration's own, to change it later (see `openNotification`); tablets do not get it */
+		data: text('data', { mode: 'json' }).$type<Record<string, unknown>>(),
+		createdAt: createdAt(),
+		/** when it was opened or last changed: a tablet rings again for a newer one */
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('notification_connection_key').on(t.connectionId, t.key)]
 );

@@ -1,8 +1,10 @@
 /** Talks to an Immich server with an API key. */
 import type { Photo, PhotoAlbum, PhotoPage } from './types';
 import { ServiceError, baseUrl, fetchService } from '#lib/server/integrations/http.js';
-import { register } from '#lib/server/integrations/register.js';
-import { getSettings } from '#lib/server/integrations/settings.js';
+import { mediaService } from '#lib/services/media/index.server.js';
+import { watchService } from '#lib/services/watch/index.server.js';
+import { getSettings } from '#lib/services/settings/settings.server.js';
+import { sync } from './pins.server';
 
 export interface ImmichConfig {
 	url: string;
@@ -156,20 +158,19 @@ export async function checkImmichConnection(config: ImmichConfig) {
 	return `Connected: ${albums.length} album${albums.length === 1 ? '' : 's'}`;
 }
 
-register({
-	id: 'immich',
-	media: (config, kind, item) => {
-		const im = new Immich(config as unknown as ImmichConfig);
-		const asset = `/assets/${encodeURIComponent(item)}`;
-		const headers = im.headers;
-		// thumbnails of an asset never change; private: they are someone's photos
-		const cache = 'private, max-age=604800';
-		if (kind === 'thumb' || kind === 'preview')
-			return {
-				url: im.url(`${asset}/thumbnail`, { size: kind === 'thumb' ? 'thumbnail' : 'preview' }),
-				headers,
-				cache
-			};
-		if (kind === 'video') return { url: im.url(`${asset}/video/playback`), headers };
-	}
+// a function, as pins.server imports this module back
+watchService.register('immich', (id) => sync(id));
+mediaService.register('immich', (config, kind, item) => {
+	const im = new Immich(config as unknown as ImmichConfig);
+	const asset = `/assets/${encodeURIComponent(item)}`;
+	const headers = im.headers;
+	// thumbnails of an asset never change; private: they are someone's photos
+	const cache = 'private, max-age=604800';
+	if (kind === 'thumb' || kind === 'preview')
+		return {
+			url: im.url(`${asset}/thumbnail`, { size: kind === 'thumb' ? 'thumbnail' : 'preview' }),
+			headers,
+			cache
+		};
+	if (kind === 'video') return { url: im.url(`${asset}/video/playback`), headers };
 });

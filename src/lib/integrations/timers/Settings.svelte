@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { SettingsProps } from '../registry';
+	import type { SettingsProps } from '#lib/services/settings/index.js';
 	import { getTimersSettings, saveTimersSettings } from './timers.remote';
 	import { DEFAULT_CONFIG } from './types';
 	import Segmented from '#lib/components/ui/Segmented.svelte';
-	import SettingsForm from '#lib/components/settings/SettingsForm.svelte';
+	import SettingsForm from '#lib/services/settings/SettingsForm.svelte';
 
 	let { id, onsaved, onback }: SettingsProps = $props();
 

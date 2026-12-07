@@ -10,7 +10,7 @@
 	import { ambient } from '#lib/ambient.svelte.js';
 	import { setShown } from '#lib/shown.svelte.js';
 	import { resolve } from '$app/paths';
-	import AppTile from '#lib/integrations/AppTile.svelte';
+	import AppTile from '#lib/services/tile/AppTile.svelte';
 	import type { ConnectionInfo } from '#lib/integrations/types.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';

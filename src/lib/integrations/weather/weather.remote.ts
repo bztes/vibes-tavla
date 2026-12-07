@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { command, query } from '$app/server';
 import { checkWeatherConnection, weatherOf, type WeatherConfig } from './index.server';
-import { SettingsBase, ownSettings, setSettings } from '#lib/server/integrations/settings.js';
+import { SettingsBase, ownSettings, setSettings } from '#lib/services/settings/settings.server.js';
 import { text } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
 import { service } from '#lib/server/integrations/http.js';

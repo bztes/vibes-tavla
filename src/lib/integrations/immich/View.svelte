@@ -5,7 +5,7 @@
 	import { searchPhotos } from './immich.remote';
 	import Button from '#lib/components/ui/Button.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
-	import ViewState from '../ViewState.svelte';
+	import ViewState from '#lib/services/view/ViewState.svelte';
 	import type { ConnectionInfo } from '../types';
 	import Albums from './components/Albums.svelte';
 	import AlbumPage from './components/AlbumPage.svelte';

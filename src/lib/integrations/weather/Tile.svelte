@@ -1,7 +1,7 @@
 <!-- Home screen: the weather now and today's high and low. -->
 <script lang="ts">
 	import type { ConnectionInfo } from '../types';
-	import HomeTile from '#lib/components/dash/HomeTile.svelte';
+	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import { liveWeather } from './live.svelte';
 	import { degrees } from './types';
 

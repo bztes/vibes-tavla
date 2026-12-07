@@ -1,6 +1,6 @@
 <!-- Ambient screen: the song playing, white on the photo. Nothing while nothing plays. -->
 <script lang="ts">
-	import AmbientTap from '#lib/components/dash/AmbientTap.svelte';
+	import AmbientTap from '#lib/services/glance/AmbientTap.svelte';
 	import type { ConnectionInfo } from '../types';
 	import { player } from './player.svelte';
 	import Cover from './components/Cover.svelte';

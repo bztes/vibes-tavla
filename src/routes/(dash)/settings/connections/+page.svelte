@@ -8,7 +8,8 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Dialog from '#lib/components/ui/Dialog.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
-	import { INTEGRATIONS, partsOf } from '#lib/integrations/registry.js';
+	import { integrationService } from '#lib/services/integration/index.js';
+	import { settingsService } from '#lib/services/settings/index.js';
 	import { confirm } from '#lib/components/ui/confirm.svelte.js';
 	import { errorMessage, toast } from '#lib/notifications.svelte.js';
 	import { placeOf, shownIn, withShown } from '#lib/visibility.js';
@@ -49,7 +50,7 @@
 	let open = $state(false);
 	let editing = $state<{ integration: IntegrationId; id?: string; name?: string } | null>(null);
 
-	const Settings = $derived(editing && partsOf(editing.integration)?.Settings);
+	const Settings = $derived(editing && settingsService.of(editing.integration));
 
 	function add() {
 		editing = null;
@@ -130,7 +131,10 @@
 		<ul class="divide-y divide-line border-line md:border-t">
 			{#each connections as i, n (i.id)}
 				{@const Icon = iconFor(i.icon)}
-				<li style:--cols={cols} class="grid items-center gap-3 px-5 py-3 md:grid-cols-(--cols) md:gap-4">
+				<li
+					style:--cols={cols}
+					class="grid items-center gap-3 px-5 py-3 md:grid-cols-(--cols) md:gap-4"
+				>
 					<div class="flex items-center gap-3">
 						<span
 							class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"
@@ -140,7 +144,8 @@
 						<span class="grid min-w-0 flex-1 gap-0.5">
 							<span class="truncate font-medium">{i.name}</span>
 							<span class="truncate text-xs text-muted">
-								{partsOf(i.integration)?.label ?? i.integration} · {i.owner ?? 'no owner'}
+								{integrationService.of(i.integration)?.label ?? i.integration} · {i.owner ??
+									'no owner'}
 							</span>
 						</span>
 						<span class="flex shrink-0 items-center">
@@ -224,7 +229,7 @@
 	title={editing?.id
 		? `Edit ${editing.name}`
 		: editing
-			? `Connect ${partsOf(editing.integration)?.label ?? editing.integration}`
+			? `Connect ${integrationService.of(editing.integration)?.label ?? editing.integration}`
 			: 'Add connection'}
 	description={editing ? undefined : 'What do you want to connect?'}
 	size="md"
@@ -232,7 +237,7 @@
 >
 	{#if !editing}
 		<div class="grid gap-2">
-			{#each INTEGRATIONS as t (t.id)}
+			{#each integrationService.all as t (t.id)}
 				{@const Icon = iconFor(t.icon)}
 				<button
 					class="flex items-center gap-3 rounded-2xl border border-line p-3 text-left transition-colors hover:border-muted hover:bg-raised"

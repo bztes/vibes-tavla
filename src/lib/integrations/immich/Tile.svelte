@@ -3,9 +3,9 @@
 	yet. Just the tile while no album is pinned.
 -->
 <script lang="ts">
-	import { getFrame } from './immich.remote';
+	import { liveFrame } from './frame.svelte';
 	import type { ConnectionInfo } from '../types';
-	import HomeTile from '#lib/components/dash/HomeTile.svelte';
+	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Slideshow from '#lib/components/dash/Slideshow.svelte';
 	import { unseenPhotos } from './types';
@@ -13,7 +13,8 @@
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
-	const frame = $derived(getFrame(connection.id).current);
+	const query = liveFrame(() => connection.id);
+	const frame = $derived(query.current);
 	const fresh = $derived(frame ? unseenPhotos(frame).length : 0);
 	const albums = $derived(frame?.pins.map((p) => p.name).join(', ') ?? '');
 	const photos = $derived(tilePhotos(connection));

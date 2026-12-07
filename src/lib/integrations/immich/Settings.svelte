@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { SettingsProps } from '../registry';
+	import type { SettingsProps } from '#lib/services/settings/index.js';
 	import { getImmichSettings, saveImmichSettings, checkImmichSettings } from './immich.remote';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
-	import Permissions from '#lib/components/settings/Permissions.svelte';
-	import SecretField from '#lib/components/settings/SecretField.svelte';
-	import SettingsForm from '#lib/components/settings/SettingsForm.svelte';
-	import type { Status } from '#lib/components/settings/types.js';
+	import Permissions from '#lib/services/settings/Permissions.svelte';
+	import SecretField from '#lib/services/settings/SecretField.svelte';
+	import SettingsForm from '#lib/services/settings/SettingsForm.svelte';
+	import type { Status } from '#lib/services/settings/types.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { errorMessage } from '#lib/notifications.svelte.js';
 
