@@ -1,5 +1,15 @@
 # @bztes/vibes-tavla
 
+## 0.7.0
+
+### Minor Changes
+
+- [`0689493`](https://github.com/bztes/vibes-tavla/commit/0689493cf74f032f74f326adc2ce31a5083e3f40) Thanks [@bztes](https://github.com/bztes)! - New DLNA receivers integration: play music, photos and videos on TVs, radios or speakers.
+
+### Patch Changes
+
+- [`0689493`](https://github.com/bztes/vibes-tavla/commit/0689493cf74f032f74f326adc2ce31a5083e3f40) Thanks [@bztes](https://github.com/bztes)! - Photos: a closed video no longer keeps downloading in the background.
+
 ## 0.6.0
 
 ### Minor Changes
