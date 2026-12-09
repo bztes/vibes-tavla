@@ -25,7 +25,9 @@ import {
 	ReceiverRefused,
 	type Renderer,
 	type Subscription,
-	type UpnpService
+	type UpnpService,
+	volumeLevel,
+	volumePercent
 } from './upnp.server';
 import { RECEIVER_TOPIC, receiverTopic } from './types';
 
@@ -215,7 +217,7 @@ export async function control(id: string, receiver: string, action: CastAction):
 				if (!r.rendering) throw new ServiceError('This receiver has no volume control', 400);
 				return soap(r.rendering, 'SetVolume', {
 					Channel: 'Master',
-					DesiredVolume: Math.round(action.percent)
+					DesiredVolume: volumeLevel(action.percent, await r.volume)
 				});
 		}
 	});
@@ -253,10 +255,11 @@ export function status(id: string, receiver: string): Promise<CastStatus> {
 
 function askStatus(id: string, receiver: string): Promise<CastStatus> {
 	return withReceiver(id, receiver, async (r) => {
-		const [transport, position, volume] = await Promise.all([
+		const [transport, position, volume, range] = await Promise.all([
 			soap(r.avTransport, 'GetTransportInfo'),
 			soap(r.avTransport, 'GetPositionInfo'),
-			r.rendering ? soap(r.rendering, 'GetVolume', { Channel: 'Master' }).catch(() => '') : ''
+			r.rendering ? soap(r.rendering, 'GetVolume', { Channel: 'Master' }).catch(() => '') : '',
+			r.volume
 		]);
 		const uri = tag(position, 'TrackURI') ?? '';
 		const cast = casts.get(keyOf(id, receiver));
@@ -268,7 +271,7 @@ function askStatus(id: string, receiver: string): Promise<CastStatus> {
 			title: tag(meta, 'title') || undefined,
 			time: parseTime(tag(position, 'RelTime')),
 			duration: parseTime(tag(position, 'TrackDuration')),
-			volume: volume && Number.isFinite(level) ? level : undefined,
+			volume: volume && Number.isFinite(level) ? volumePercent(level, range) : undefined,
 			// some receivers don't report the URI while stopped: then it is still ours
 			media: cast && (!uri || uri === cast.uri) ? cast.media : undefined
 		};

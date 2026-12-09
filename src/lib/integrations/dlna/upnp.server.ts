@@ -55,6 +55,8 @@ export interface Renderer {
 	location: string;
 	avTransport: UpnpService;
 	rendering?: UpnpService;
+	/** the levels its volume takes, read from the rendering service's description in the background */
+	volume?: Promise<VolumeRange | undefined>;
 }
 
 export interface UpnpService {
@@ -63,6 +65,14 @@ export interface UpnpService {
 	control: string;
 	/** where its events are subscribed to, if it has any */
 	events?: string;
+	/** where its actions and state are described (SCPD) */
+	description?: string;
+}
+
+/** The lowest and highest level of a receiver's volume: 0–100 on most, 0–30 or 0–60 on some. */
+export interface VolumeRange {
+	min: number;
+	max: number;
 }
 
 /** Reads a renderer from its description; undefined for devices that play nothing. */
@@ -70,10 +80,12 @@ export function parseDescription(xml: string, location: string): Renderer | unde
 	const base = tag(xml, 'URLBase') || location;
 	const services = all(xml, 'service').map((s): UpnpService => {
 		const events = tag(s, 'eventSubURL');
+		const description = tag(s, 'SCPDURL');
 		return {
 			type: tag(s, 'serviceType') ?? '',
 			control: new URL(tag(s, 'controlURL') ?? '', base).href,
-			events: events ? new URL(events, base).href : undefined
+			events: events ? new URL(events, base).href : undefined,
+			description: description ? new URL(description, base).href : undefined
 		};
 	});
 	const avTransport = services.find((s) => s.type.startsWith(AV_TRANSPORT));
@@ -89,6 +101,28 @@ export function parseDescription(xml: string, location: string): Renderer | unde
 	};
 }
 
+/** The range of the `Volume` state variable in a RenderingControl description (SCPD). */
+export function parseVolumeRange(scpd: string): VolumeRange | undefined {
+	const variable = all(scpd, 'stateVariable').find((v) => tag(v, 'name') === 'Volume');
+	const range = variable && tag(variable, 'allowedValueRange');
+	if (!range) return undefined;
+	const min = Number(tag(range, 'minimum'));
+	const max = Number(tag(range, 'maximum'));
+	return Number.isFinite(min) && Number.isFinite(max) && max > min ? { min, max } : undefined;
+}
+
+/** A receiver's volume level as a percent of its range. */
+export function volumePercent(level: number, range: VolumeRange = { min: 0, max: 100 }): number {
+	const percent = ((level - range.min) / (range.max - range.min)) * 100;
+	return Math.round(Math.min(100, Math.max(0, percent)));
+}
+
+/** A percent as one of the receiver's volume levels. */
+export function volumeLevel(percent: number, range: VolumeRange = { min: 0, max: 100 }): number {
+	const p = Math.min(100, Math.max(0, percent));
+	return Math.round(range.min + (p / 100) * (range.max - range.min));
+}
+
 /** The renderer described at `location`. */
 export async function describe(location: string): Promise<Renderer> {
 	const res = await fetchService(location);
@@ -96,7 +130,21 @@ export async function describe(location: string): Promise<Renderer> {
 	const renderer = parseDescription(await res.text(), location);
 	if (!renderer)
 		throw new ReceiverRefused('This device cannot play media (no AVTransport service)', 400);
+	// not awaited: only a volume command or status needs it, and it must not hold up the rest
+	renderer.volume = readVolumeRange(renderer.rendering);
 	return renderer;
+}
+
+/** Without a description, the volume is taken to go from 0 to 100. */
+async function readVolumeRange(rendering: UpnpService | undefined) {
+	if (!rendering?.description) return undefined;
+	try {
+		const res = await fetchService(rendering.description);
+		if (res.ok) return parseVolumeRange(await res.text());
+		await res.body?.cancel();
+	} catch {
+		// no range: 0–100
+	}
 }
 
 // ---- discovery ----

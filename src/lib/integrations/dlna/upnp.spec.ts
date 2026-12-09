@@ -8,11 +8,14 @@ import {
 	formatTime,
 	parseDescription,
 	parseTime,
+	parseVolumeRange,
 	renewEvents,
 	soap,
 	subscribeEvents,
 	tag,
 	unsubscribeEvents,
+	volumeLevel,
+	volumePercent,
 	ReceiverRefused
 } from './upnp.server';
 
@@ -28,6 +31,7 @@ const DESCRIPTION = `<?xml version="1.0"?>
 			<service>
 				<serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>
 				<controlURL>/upnp/control/RenderingControl1</controlURL>
+				<SCPDURL>/upnp/RenderingControl1.xml</SCPDURL>
 			</service>
 			<service>
 				<serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
@@ -37,6 +41,25 @@ const DESCRIPTION = `<?xml version="1.0"?>
 		</serviceList>
 	</device>
 </root>`;
+
+const RENDERING_SCPD = `<?xml version="1.0"?>
+<scpd xmlns="urn:schemas-upnp-org:service-1-0">
+	<serviceStateTable>
+		<stateVariable sendEvents="no">
+			<name>Mute</name>
+			<dataType>boolean</dataType>
+		</stateVariable>
+		<stateVariable sendEvents="no">
+			<name>Volume</name>
+			<dataType>ui2</dataType>
+			<allowedValueRange>
+				<minimum>0</minimum>
+				<maximum>30</maximum>
+				<step>1</step>
+			</allowedValueRange>
+		</stateVariable>
+	</serviceStateTable>
+</scpd>`;
 
 group('xml', () => {
 	it('reads elements with and without a namespace prefix', () => {
@@ -69,6 +92,11 @@ group('parseDescription', () => {
 		expect(r.rendering?.events).toBeUndefined();
 	});
 
+	it('finds where the rendering service is described', () => {
+		const r = parseDescription(DESCRIPTION, 'http://10.0.0.5:9197/dmr/desc.xml')!;
+		expect(r.rendering?.description).toBe('http://10.0.0.5:9197/upnp/RenderingControl1.xml');
+	});
+
 	it('skips devices that cannot play', () => {
 		const xml = DESCRIPTION.replace(/AVTransport/g, 'ConnectionManager');
 		expect(parseDescription(xml, 'http://10.0.0.5/')).toBeUndefined();
@@ -81,6 +109,29 @@ group('time', () => {
 		expect(parseTime('0:00:07.500')).toBe(7.5);
 		expect(parseTime('NOT_IMPLEMENTED')).toBe(0);
 		expect(formatTime(3723.9)).toBe('1:02:03');
+	});
+});
+
+group('volume', () => {
+	it('reads the range of the volume', () => {
+		expect(parseVolumeRange(RENDERING_SCPD)).toEqual({ min: 0, max: 30 });
+		expect(
+			parseVolumeRange(
+				RENDERING_SCPD.replace(/<allowedValueRange>[\s\S]*<\/allowedValueRange>/, '')
+			)
+		).toBeUndefined();
+		expect(parseVolumeRange(RENDERING_SCPD.replace('<maximum>30', '<maximum>0'))).toBeUndefined();
+	});
+
+	it('turns percents into levels and back', () => {
+		const range = { min: 0, max: 30 };
+		expect(volumeLevel(50, range)).toBe(15);
+		expect(volumeLevel(100, range)).toBe(30);
+		expect(volumeLevel(150, range)).toBe(30);
+		expect(volumePercent(15, range)).toBe(50);
+		expect(volumePercent(45, range)).toBe(100);
+		expect(volumeLevel(37.4)).toBe(37);
+		expect(volumePercent(37)).toBe(37);
 	});
 });
 
@@ -110,7 +161,8 @@ group('a receiver on the network', () => {
 
 	beforeAll(async () => {
 		server = createServer((req, res) => {
-			if (req.method === 'GET') return res.end(DESCRIPTION);
+			if (req.method === 'GET')
+				return res.end(req.url?.endsWith('RenderingControl1.xml') ? RENDERING_SCPD : DESCRIPTION);
 			if (req.method === 'SUBSCRIBE' || req.method === 'UNSUBSCRIBE') {
 				subscriptions.push({ method: req.method, headers: req.headers });
 				// a renewal of a subscription it forgot (it restarted)
@@ -145,6 +197,7 @@ group('a receiver on the network', () => {
 
 	it('is described and controlled', async () => {
 		const r = await describe(`${base}/desc.xml`);
+		expect(await r.volume).toEqual({ min: 0, max: 30 });
 		const answer = await soap(r.avTransport, 'GetTransportInfo', { InstanceID: 0 });
 		expect(tag(answer, 'CurrentTransportState')).toBe('PLAYING');
 		await soap(r.avTransport, 'SetAVTransportURI', {
