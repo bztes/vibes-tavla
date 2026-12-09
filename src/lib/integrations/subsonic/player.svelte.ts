@@ -19,6 +19,14 @@ import {
 } from '#lib/services/cast/index.js';
 import { coverUrl, streamUrl, type Song } from './types';
 
+/** where the tablet's volume is kept between visits */
+const VOLUME_KEY = 'music-volume';
+
+function savedVolume() {
+	const v = Number(globalThis.localStorage?.getItem(VOLUME_KEY) ?? 100);
+	return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 100;
+}
+
 /** How close to its end a song stopping on the receiver counts as played through, s. */
 const END_SLACK = 10;
 
@@ -33,6 +41,12 @@ class Player {
 	audio: HTMLAudioElement | null = null;
 	/** the receiver it plays on; null: this tablet */
 	receiver = $state<CastTarget | null>(null);
+	/** the tablet's volume, 0–100 */
+	tabletVolume = $state(savedVolume());
+	/** the receiver's volume, 0–100, as it last told; undefined: it has none or did not tell yet */
+	receiverVolume = $state<number | undefined>(undefined);
+	/** the volume of where it plays; undefined: a receiver without volume control */
+	volume = $derived(this.receiver ? this.receiverVolume : this.tabletVolume);
 	/** where the song goes on after moving between tablet and receiver, s; 0: from the start */
 	resumeAt = 0;
 
@@ -106,6 +120,18 @@ class Player {
 		this.time = seconds;
 	}
 
+	/** Sets the volume of where it plays; `commit`: let go, so a receiver is told now. */
+	setVolume(percent: number, commit = true) {
+		const v = Math.round(Math.min(100, Math.max(0, percent)));
+		if (this.receiver) {
+			this.receiverVolume = v;
+			if (commit) this.#control({ do: 'volume', percent: v });
+			return;
+		}
+		this.tabletVolume = v;
+		if (commit) globalThis.localStorage?.setItem(VOLUME_KEY, String(v));
+	}
+
 	stop() {
 		this.#control({ do: 'stop' });
 		this.playing = false;
@@ -127,6 +153,7 @@ class Player {
 		if (sameTarget(from, receiver)) return;
 		this.#control({ do: 'stop' });
 		this.receiver = receiver;
+		this.receiverVolume = undefined;
 		this.#heard = false;
 		this.#sent = undefined;
 		if (!this.current) return;
@@ -180,6 +207,7 @@ class Player {
 		const s = await castStatus(receiver).catch(() => undefined);
 		// something changed while asking
 		if (!s || this.receiver !== receiver || this.current !== song) return;
+		this.receiverVolume = s.volume;
 		if (!isCasting(s, this.connection, song.id)) {
 			// the receiver plays something else now
 			if (this.#heard) this.playing = false;

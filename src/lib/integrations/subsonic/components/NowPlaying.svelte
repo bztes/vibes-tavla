@@ -1,6 +1,15 @@
 <!-- The player bar at the bottom of the music view. -->
 <script lang="ts">
-	import { ListMusic, Pause, Play, SkipBack, SkipForward } from '@lucide/svelte';
+	import {
+		ListMusic,
+		Pause,
+		Play,
+		SkipBack,
+		SkipForward,
+		Volume1,
+		Volume2,
+		VolumeX
+	} from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { clock, player } from '../player.svelte';
 	import Cover from './Cover.svelte';
@@ -18,6 +27,32 @@
 	const song = $derived(player.current!);
 	const total = $derived(player.duration || song?.duration || 0);
 	const fill = $derived(total ? (player.time / total) * 100 : 0);
+
+	const VolumeIcon = $derived(!player.volume ? VolumeX : player.volume < 50 ? Volume1 : Volume2);
+
+	/** Opens the popover above its button, kept on the screen. */
+	function placeVolume(e: ToggleEvent & { currentTarget: HTMLDivElement }) {
+		const popover = e.currentTarget;
+		const button = document.querySelector(`[popovertarget="${popover.id}"]`);
+		if (e.newState !== 'open' || !button) return;
+		const b = button.getBoundingClientRect();
+		const width = popover.offsetWidth;
+		const left = Math.min(
+			Math.max(8, b.left + b.width / 2 - width / 2),
+			window.innerWidth - width - 8
+		);
+		popover.style.left = `${left}px`;
+		popover.style.bottom = `${window.innerHeight - b.top + 8}px`;
+	}
+
+	/** the volume before muting, to go back to */
+	let unmuted = 50;
+	function toggleMute() {
+		if (player.volume) {
+			unmuted = player.volume;
+			player.setVolume(0);
+		} else player.setVolume(unmuted);
+	}
 </script>
 
 <div
@@ -90,11 +125,53 @@
 				onchange={(e) => player.seek(Number(e.currentTarget.value))}
 			/>
 			<span class="w-10">{clock(total)}</span>
+			{#if player.volume !== undefined}
+				<Button variant="ghost" size="icon" aria-label="Volume" popovertarget="music-volume">
+					<VolumeIcon />
+				</Button>
+			{/if}
 		</div>
 	</div>
 </div>
 
+{#if player.volume !== undefined}
+	<div
+		id="music-volume"
+		popover
+		class="volume m-0 rounded-2xl border border-line bg-surface p-2 shadow-xl"
+		ontoggle={placeVolume}
+	>
+		<div class="flex items-center gap-2">
+			<Button
+				variant="ghost"
+				size="icon"
+				aria-label={player.volume ? 'Mute' : 'Unmute'}
+				onclick={toggleMute}
+			>
+				<VolumeIcon />
+			</Button>
+			<input
+				type="range"
+				class="seek w-44"
+				style:--fill="{player.volume}%"
+				min="0"
+				max="100"
+				step="1"
+				value={player.volume}
+				aria-label="Volume"
+				oninput={(e) => player.setVolume(Number(e.currentTarget.value), false)}
+				onchange={(e) => player.setVolume(Number(e.currentTarget.value))}
+			/>
+			<span class="w-10 text-right text-sm text-muted tabular-nums">{player.volume} %</span>
+		</div>
+	</div>
+{/if}
+
 <style>
+	.volume {
+		position: fixed;
+		inset: auto;
+	}
 	.seek {
 		appearance: none;
 		height: 0.375rem;

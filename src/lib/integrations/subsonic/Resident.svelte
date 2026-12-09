@@ -32,6 +32,10 @@
 	});
 
 	$effect(() => {
+		audio.volume = player.tabletVolume / 100;
+	});
+
+	$effect(() => {
 		if (!player.src) return audio.pause();
 		if (player.playing) audio.play().catch(blocked);
 		else audio.pause();
