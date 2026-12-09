@@ -8,7 +8,7 @@
 	import { refreshOn } from '#lib/server-events.js';
 	import type { ConnectionInfo } from '../../types';
 	import { controlReceiver, getReceiverStatus } from '../dlna.remote';
-	import { castPosition, type CastAction } from '#lib/services/cast/index.js';
+	import { castPosition, type CastAction, type CastStatus } from '#lib/services/cast/index.js';
 	import { receiverTopic, type ReceiverInfo } from '../types';
 
 	let { connection, receiver }: { connection: ConnectionInfo; receiver: ReceiverInfo } = $props();
@@ -40,10 +40,20 @@
 	const stopped = $derived(s?.state === 'stopped');
 	let busy = $state(false);
 
+	/** What the receiver will show once it did `action`. */
+	function expected(s: CastStatus, action: CastAction): CastStatus {
+		if (action.do === 'seek') return { ...s, time: action.seconds };
+		if (action.do === 'volume') return { ...s, volume: action.percent };
+		return s;
+	}
+
 	async function act(action: CastAction) {
 		busy = true;
 		try {
-			await controlReceiver({ ...target, action });
+			// shown at once; the status the command brings back replaces it
+			await controlReceiver({ ...target, action }).updates(
+				status.withOverride((s) => (s ? expected(s, action) : s))
+			);
 		} catch (e) {
 			notify.error(`${receiver.name} did not do that`, e, { key: `control:${receiver.id}` });
 		} finally {

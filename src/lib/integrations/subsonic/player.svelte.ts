@@ -115,8 +115,12 @@ class Player {
 	}
 
 	seek(seconds: number) {
-		if (this.receiver) this.#control({ do: 'seek', seconds });
-		else if (this.audio) this.audio.currentTime = seconds;
+		if (this.receiver) {
+			this.#control({ do: 'seek', seconds });
+			// counted on from there until the receiver tells
+			const last = this.#lastStatus;
+			if (last) this.#lastStatus = { status: { ...last.status, time: seconds }, at: Date.now() };
+		} else if (this.audio) this.audio.currentTime = seconds;
 		this.time = seconds;
 	}
 
@@ -218,9 +222,8 @@ class Player {
 			this.#heard = true;
 			this.playing = true;
 			if (this.resumeAt) {
-				this.#control({ do: 'seek', seconds: this.resumeAt });
+				this.seek(this.resumeAt);
 				this.resumeAt = 0;
-				this.#lastStatus = null;
 			} else this.progress(s.time);
 			if (s.duration) this.duration = s.duration;
 		} else if (s.state === 'paused') {

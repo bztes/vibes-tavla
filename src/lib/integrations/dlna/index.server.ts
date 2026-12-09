@@ -185,23 +185,35 @@ export async function cast(id: string, receiver: string, media: CastMedia) {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Asks `ready` every `ms` until it holds, `tries` times at most. */
+async function until(ready: () => Promise<boolean>, tries: number, ms: number) {
+	for (let i = 0; i < tries; i++) {
+		if (await ready()) return;
+		await sleep(ms);
+	}
+}
+
 /**
  * Plays what was just set, once the receiver has loaded it: receivers still loading refuse Play ("Transition
  * not available") or drop it, and stay on the first picture. Waits a few seconds at most.
  */
 async function startPlaying(t: Renderer['avTransport']) {
-	for (let i = 0; i < 10; i++) {
-		const state = tag(await soap(t, 'GetTransportInfo').catch(() => ''), 'CurrentTransportState');
-		if (state !== 'TRANSITIONING' && state !== 'NO_MEDIA_PRESENT') break;
-		await sleep(500);
-	}
+	await until(
+		async () => {
+			const info = await soap(t, 'GetTransportInfo').catch(() => '');
+			const state = tag(info, 'CurrentTransportState');
+			return state !== 'TRANSITIONING' && state !== 'NO_MEDIA_PRESENT';
+		},
+		10,
+		500
+	);
 	await play(t);
 }
 
 const play = (t: Renderer['avTransport']) => soap(t, 'Play', { Speed: 1 });
 
-export async function control(id: string, receiver: string, action: CastAction): Promise<void> {
-	await withReceiver(id, receiver, async (r) => {
+export function control(id: string, receiver: string, action: CastAction): Promise<void> {
+	const done = withReceiver(id, receiver, async (r) => {
 		const t = r.avTransport;
 		switch (action.do) {
 			case 'play':
@@ -212,7 +224,7 @@ export async function control(id: string, receiver: string, action: CastAction):
 				casts.delete(keyOf(id, receiver));
 				return soap(t, 'Stop');
 			case 'seek':
-				return soap(t, 'Seek', { Unit: 'REL_TIME', Target: formatTime(action.seconds) });
+				return seek(t, action.seconds);
 			case 'volume':
 				if (!r.rendering) throw new ServiceError('This receiver has no volume control', 400);
 				return soap(r.rendering, 'SetVolume', {
@@ -220,9 +232,41 @@ export async function control(id: string, receiver: string, action: CastAction):
 					DesiredVolume: volumeLevel(action.percent, await r.volume)
 				});
 		}
-	});
-	changed(id, receiver);
+	}).then(() => changed(id, receiver));
+	if (action.do === 'seek') settling(keyOf(id, receiver), done);
+	return done;
 }
+
+/** Seeks a receiver has not settled yet: a status asked meanwhile waits for them. */
+const seeking = new Map<string, Promise<void>>();
+
+/** Holds the statuses of `key` back until `seek` is done, and the tablets were told. */
+function settling(key: string, seek: Promise<void>) {
+	const settled = seek.catch(() => {});
+	seeking.set(key, settled);
+	// before the statuses waiting: they find it gone
+	void settled.then(() => seeking.get(key) === settled && seeking.delete(key));
+}
+
+/**
+ * Seeks, and waits until the receiver tells a position near `seconds`: right after a seek many
+ * still tell the old one, or 0. Waits a few seconds at most.
+ */
+async function seek(t: Renderer['avTransport'], seconds: number) {
+	await soap(t, 'Seek', { Unit: 'REL_TIME', Target: formatTime(seconds) });
+	const at = Date.now();
+	await until(
+		async () => {
+			const position = await soap(t, 'GetPositionInfo').catch(() => '');
+			return near(parseTime(tag(position, 'RelTime')), seconds + (Date.now() - at) / 1000);
+		},
+		12,
+		250
+	);
+}
+
+/** Whether a position told is near the one counted on, in s: a few seconds off are no news. */
+const near = (told: number, expected: number) => Math.abs(told - expected) <= 3;
 
 const STATES: Record<string, CastStatus['state']> = {
 	PLAYING: 'playing',
@@ -245,6 +289,8 @@ function changed(id: string, receiver: string) {
 
 export function status(id: string, receiver: string): Promise<CastStatus> {
 	const key = keyOf(id, receiver);
+	const settled = seeking.get(key);
+	if (settled) return settled.then(() => status(id, receiver));
 	const known = statuses.get(key);
 	if (known && Date.now() - known.at < STATUS_MS) return known.status;
 	const asked = { at: Date.now(), status: askStatus(id, receiver) };
@@ -381,7 +427,7 @@ function differs(before: Seen | undefined, now: Seen) {
 	if (JSON.stringify(rest) !== JSON.stringify(restNow)) return true;
 	const expected = before.status.state === 'playing' ? was + (now.at - before.at) / 1000 : was;
 	// the tablets count the position on themselves: a seek is news, the seconds passing aren't
-	return Math.abs(is - expected) > 3;
+	return !near(is, expected);
 }
 
 /** Follows a receiver by asking it every POLL_MS, for `ms`. */
