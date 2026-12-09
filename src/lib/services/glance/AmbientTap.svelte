@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { ambient } from '#lib/ambient.svelte.js';
 	import type { ConnectionInfo } from '#lib/integrations/types.js';
@@ -19,6 +20,8 @@
 
 	let { connection, onclick, class: cls, children }: Props = $props();
 
+	const href = $derived(resolve('/(dash)/app/[id]', { id: connection.id }));
+
 	const style = $derived([
 		'pointer-events-auto -m-3 cursor-none rounded-2xl p-3 text-right transition-colors active:bg-white/10',
 		cls
@@ -29,17 +32,21 @@
 	<button
 		class={style}
 		onclick={() => {
-			ambient.close();
-			onclick();
+			// its layer goes first, so back from what opens does not land on it
+			void ambient.close().then(onclick);
 		}}
 	>
 		{@render children()}
 	</button>
 {:else}
 	<a
-		href={resolve('/(dash)/app/[id]', { id: connection.id })}
+		{href}
 		class={style}
-		onclick={() => ambient.close()}
+		onclick={(e) => {
+			// its layer goes first, so back from the app does not land on it
+			e.preventDefault();
+			void ambient.close().then(() => goto(href));
+		}}
 	>
 		{@render children()}
 	</a>

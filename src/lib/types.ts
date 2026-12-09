@@ -35,9 +35,14 @@ export const AMBIENT_AFTER = [0, 30, 60, 120, 300, 600] as const;
 export type AmbientAfter = (typeof AMBIENT_AFTER)[number];
 
 /** Choices for turning the screen off when nobody touches the tablet, in seconds. */
-export const SCREEN_OFF_AFTER = [0, 60, 300, 600, 1800, 3600] as const;
+export const SCREEN_OFF_AFTER = [0, 300, 600, 1800, 3600, 21600] as const;
 
 export type ScreenOffAfter = (typeof SCREEN_OFF_AFTER)[number];
+
+/** Choices for going back to the home screen when nobody touches the tablet: the same as above. */
+export const HOME_AFTER = SCREEN_OFF_AFTER;
+
+export type HomeAfter = (typeof HOME_AFTER)[number];
 
 /** What each user sets for themselves on each device. */
 export interface DeviceSettings {
@@ -46,6 +51,8 @@ export interface DeviceSettings {
 	scheme: SchemeId;
 	/** seconds without a touch before the ambient screen shows; 0 = never */
 	ambientAfter: AmbientAfter;
+	/** seconds without a touch before the home screen replaces the open app; 0 = never */
+	homeAfter: HomeAfter;
 	/** seconds without a touch before the screen turns off; 0 = never */
 	screenOffAfter: ScreenOffAfter;
 }
@@ -55,5 +62,6 @@ export const DEVICE_DEFAULTS: DeviceSettings = {
 	theme: 'system',
 	scheme: 'amber',
 	ambientAfter: 120,
+	homeAfter: 3600,
 	screenOffAfter: 600
 };

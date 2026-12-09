@@ -15,6 +15,7 @@
 	import { screen } from '#lib/screen.svelte.js';
 	import { ambient } from '#lib/ambient.svelte.js';
 	import { goHome, trackHistory } from '#lib/home.js';
+	import { openLayers } from '#lib/layers.svelte.js';
 	import Ambient from '#lib/components/dash/Ambient.svelte';
 	import HomeScreen from '#lib/components/dash/HomeScreen.svelte';
 	import ScreenOff from '#lib/components/dash/ScreenOff.svelte';
@@ -26,7 +27,7 @@
 	let { children }: LayoutProps = $props();
 
 	const connections = $derived(await listConnections());
-	const { ambientAfter, screenOffAfter } = $derived(await getDeviceSettings());
+	const { ambientAfter, homeAfter, screenOffAfter } = $derived(await getDeviceSettings());
 
 	const onSettings = $derived(page.route.id?.startsWith('/(dash)/settings') ?? false);
 	const requestedId = $derived(page.params.id);
@@ -34,8 +35,8 @@
 	const onHome = $derived(!onSettings && !active);
 
 	// back from an app is the home screen, and the app stays as it was (album, tab, scrolled to):
-	// apps opened since the tablet was last idle stay mounted, out of sight
-	let kept = $state<string[]>([]);
+	// every app opened stays mounted, out of sight
+	const kept = $state<string[]>([]);
 	const mounted = $derived(connections.filter((i) => i.id === active?.id || kept.includes(i.id)));
 	$effect(() => {
 		if (active && !kept.includes(active.id)) kept.push(active.id);
@@ -50,25 +51,28 @@
 	function waitForIdle() {
 		clearTimeout(idle);
 		if (!ambientAfter || ambient.open) return;
-		idle = setTimeout(() => ambient.show(), ambientAfter * 1000);
+		idle = setTimeout(() => void ambient.show(), ambientAfter * 1000);
 	}
 
-	/** how long the ambient screen shows before the home screen replaces the app behind it */
-	const HOME_BEHIND_MS = 5000;
+	// the home screen when nobody touched the tablet for a while, on its own clock: before the
+	// ambient screen shows or behind it. The apps stay as they were. Going home takes the ambient
+	// screen's layer away with the rest of the history: it stays open meanwhile and gets its layer
+	// anew on the home screen.
+	let homeIdle: ReturnType<typeof setTimeout> | undefined;
 
-	// behind the ambient screen, the app makes way for the home screen and every app starts afresh
-	// next time; a tap before that is back in the app
-	$effect(() => {
-		if (!ambient.open) return;
-		const id = setTimeout(() => {
-			void (onHome ? Promise.resolve() : goHome()).then(() => (kept = []));
-		}, HOME_BEHIND_MS);
-		return () => clearTimeout(id);
-	});
+	function waitForHome() {
+		clearTimeout(homeIdle);
+		if (!homeAfter) return;
+		homeIdle = setTimeout(() => {
+			if (onHome && openLayers().every((l) => l.name === 'ambient')) return;
+			void (ambient.open ? ambient.show(goHome()) : goHome());
+		}, homeAfter * 1000);
+	}
 
 	function touched() {
 		screen.touched();
 		waitForIdle();
+		waitForHome();
 	}
 
 	// every navigation, change of the setting and closing of the ambient screen starts the wait anew
@@ -76,6 +80,13 @@
 		void [page.url.pathname, ambientAfter, ambient.open];
 		waitForIdle();
 		return () => clearTimeout(idle);
+	});
+
+	// every navigation and change of the setting starts the wait for the home screen anew
+	$effect(() => {
+		void [page.url.pathname, homeAfter];
+		waitForHome();
+		return () => clearTimeout(homeIdle);
 	});
 
 	// the screen goes off after a longer while, and on again with a touch or a notification

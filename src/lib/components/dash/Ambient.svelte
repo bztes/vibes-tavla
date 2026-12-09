@@ -1,9 +1,10 @@
 <!--
-	The ambient screen, over everything but the black screen: a slideshow of the photos the
+	The ambient screen, over everything but a ringing timer and the black screen (dialogs and popovers
+	make way for it, see <Dialog>): a slideshow of the photos the
 	connections offer (the pinned albums of Immich), the clock, and the
 	glances of the connections. A tap on a glance does what it says (see <AmbientTap>); a tap
-	elsewhere or a key closes it, onto the home screen (the layout puts it behind the ambient screen
-	a few seconds after it opened).
+	elsewhere or a key closes it, onto what is behind it: the open app, or the home screen once the
+	layout went back to it (setting `homeAfter`). Back closes it too.
 -->
 <script lang="ts">
 	import { fade } from 'svelte/transition';
@@ -15,18 +16,24 @@
 	import Glances from '#lib/services/glance/Glances.svelte';
 
 	let { connections }: { connections: ConnectionInfo[] } = $props();
+
+	// popovers live in the browser's top layer, above any z-index
+	$effect(() => {
+		if (!ambient.open) return;
+		for (const p of document.querySelectorAll<HTMLElement>(':popover-open')) p.hidePopover();
+	});
 </script>
 
 <svelte:window
 	onkeydown={() => {
 		// while the screen is off, the key only turns it on (<ScreenOff>)
-		if (ambient.open && !screen.off) ambient.close();
+		if (ambient.open && !screen.off) void ambient.close();
 	}}
 />
 
 {#if ambient.open}
 	<div
-		class="fixed inset-0 z-44 bg-black text-white select-none"
+		class="fixed inset-0 z-[52] bg-black text-white select-none"
 		transition:fade={{ duration: 600 }}
 	>
 		<Wallpapers {connections} class="absolute inset-0" />
@@ -34,7 +41,7 @@
 		<button
 			class="absolute inset-0 cursor-none"
 			aria-label="Back to the home screen"
-			onclick={() => ambient.close()}
+			onclick={() => void ambient.close()}
 		></button>
 
 		<div

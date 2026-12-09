@@ -48,7 +48,7 @@
 			aria-label={p.name ?? 'Photo'}
 			onclick={() => {
 				index = i;
-				openLayer('photo', key);
+				void openLayer('photo', key);
 			}}
 		>
 			<Thumb {connection} asset={p.id} class="size-full" />

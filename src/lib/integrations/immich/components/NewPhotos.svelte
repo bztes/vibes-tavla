@@ -57,7 +57,7 @@
 					aria-label="Show new photo"
 					onclick={() => {
 						current = undefined;
-						openLayer('photo', { key, at: p.id });
+						void openLayer('photo', { key, at: p.id });
 					}}
 				>
 					<Thumb connection={connection.id} asset={p.id} class="size-28 rounded-2xl md:size-32" />

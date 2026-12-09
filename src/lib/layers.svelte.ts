@@ -27,18 +27,34 @@ export function layers<T>(name: string): T[] {
 		.map((l) => l.value as T);
 }
 
-/** Opens a layer on top of the open ones. */
-export function openLayer(name: string, value: unknown = true) {
+/** Opens a layer on top of the open ones. Resolves once `page.state` holds it. */
+export function openLayer(name: string, value: unknown = true): Promise<void> {
 	// kept in the history: plain data only, not the proxies of reactive state
-	void pushState('', { layers: [...openLayers(), { name, value: $state.snapshot(value) }] });
+	return pushState('', { layers: [...openLayers(), { name, value: $state.snapshot(value) }] });
 }
 
 /**
  * Closes the top layer with this name (`match` picks it), and every layer opened on top of it.
- * Nothing happens while none is open.
+ * Nothing happens while none is open. Resolves once `page.state` is back on the entry below it.
  */
-export function closeLayer(name: string, match: (value: unknown) => boolean = () => true) {
+export function closeLayer(
+	name: string,
+	match: (value: unknown) => boolean = () => true
+): Promise<void> {
 	const all = openLayers();
 	const at = all.findLastIndex((l) => l.name === name && match(l.value));
-	if (at >= 0) history.go(at - all.length);
+	if (at < 0) return Promise.resolve();
+	return new Promise((done) => {
+		const stop = new AbortController();
+		const finish = () => {
+			stop.abort();
+			clearTimeout(fallback);
+			done();
+		};
+		// SvelteKit updates the page state just after the popstate
+		addEventListener('popstate', () => setTimeout(finish), { signal: stop.signal });
+		// the step back did not arrive (e.g. the entries are gone)
+		const fallback = setTimeout(finish, 1000);
+		history.go(at - all.length);
+	});
 }

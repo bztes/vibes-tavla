@@ -16,7 +16,7 @@ import {
 	type UserDeviceKey,
 	type UserDevicePatch
 } from '#lib/server/device.js';
-import { AMBIENT_AFTER, SCHEME_IDS, SCREEN_OFF_AFTER, THEMES } from '#lib/types.js';
+import { AMBIENT_AFTER, HOME_AFTER, SCHEME_IDS, SCREEN_OFF_AFTER, THEMES } from '#lib/types.js';
 import { getAdminState } from './auth.remote.js';
 import { getDeviceSettings } from './settings.remote.js';
 import { getVisibility } from './visibility.remote.js';
@@ -71,6 +71,7 @@ export const setDeviceSettings = command(
 	v.object({
 		device: v.optional(v.object(key)),
 		ambientAfter: v.optional(v.picklist(AMBIENT_AFTER)),
+		homeAfter: v.optional(v.picklist(HOME_AFTER)),
 		screenOffAfter: v.optional(v.picklist(SCREEN_OFF_AFTER)),
 		theme: v.optional(v.picklist(THEMES)),
 		scheme: v.optional(v.picklist(SCHEME_IDS))

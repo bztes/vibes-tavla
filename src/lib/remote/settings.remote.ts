@@ -9,9 +9,9 @@ import { DEVICE_DEFAULTS, type DeviceSettings } from '#lib/types.js';
  * `setDeviceSettings`. Public: the login pages get the defaults.
  */
 export const getDeviceSettings = query((): Promise<DeviceSettings> => {
-	const { theme, scheme, ambientAfter, screenOffAfter } =
+	const { theme, scheme, ambientAfter, homeAfter, screenOffAfter } =
 		getRequestEvent().locals.device ?? DEVICE_DEFAULTS;
-	return Promise.resolve({ theme, scheme, ambientAfter, screenOffAfter });
+	return Promise.resolve({ theme, scheme, ambientAfter, homeAfter, screenOffAfter });
 });
 
 /**

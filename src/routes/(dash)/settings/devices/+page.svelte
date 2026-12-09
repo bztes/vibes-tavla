@@ -19,9 +19,11 @@
 	import {
 		AMBIENT_AFTER,
 		afterLabel,
+		HOME_AFTER,
 		SCHEMES,
 		SCREEN_OFF_AFTER,
 		type AmbientAfter,
+		type HomeAfter,
 		type SchemeId,
 		type ScreenOffAfter,
 		type ThemeChoice
@@ -41,6 +43,7 @@
 	);
 
 	const ambientOptions = AMBIENT_AFTER.map((s) => ({ value: String(s), label: afterLabel(s) }));
+	const homeOptions = HOME_AFTER.map((s) => ({ value: String(s), label: afterLabel(s) }));
 	const screenOptions = SCREEN_OFF_AFTER.map((s) => ({ value: String(s), label: afterLabel(s) }));
 	const themeOptions = [
 		{ value: 'system', label: 'System' },
@@ -125,6 +128,7 @@
 					<tr class="text-left text-xs font-medium text-muted">
 						<th class="sticky left-0 z-10 bg-surface px-5 pt-3 pb-2 font-medium">User</th>
 						<th class="px-1 pt-3 pb-2 font-medium">Ambient after</th>
+						<th class="px-1 pt-3 pb-2 font-medium">Home screen after</th>
 						<th class="px-1 pt-3 pb-2 font-medium">Screen off after</th>
 						<th class="px-1 pt-3 pb-2 font-medium">Theme</th>
 						<th class="px-1 pt-3 pb-2 font-medium">Color scheme</th>
@@ -191,6 +195,22 @@
 												d,
 												{ ambientAfter: Number(picked(e)) as AmbientAfter },
 												'Could not save the ambient screen setting'
+											)}
+									/>
+								</td>
+								<td class="border-t border-line px-1 py-3">
+									<Select
+										size="sm"
+										class="min-w-28"
+										aria-label="Home screen after"
+										id="home-{key}"
+										options={homeOptions}
+										value={String(d.homeAfter)}
+										onchange={(e: Event) =>
+											save(
+												d,
+												{ homeAfter: Number(picked(e)) as HomeAfter },
+												'Could not save the home screen setting'
 											)}
 									/>
 								</td>

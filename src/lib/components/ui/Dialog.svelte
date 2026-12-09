@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { closeLayer, layers, openLayer } from '#lib/layers.svelte.js';
+	import { ambient } from '#lib/ambient.svelte.js';
 
 	interface Props {
 		open: boolean;
@@ -36,17 +37,20 @@
 			open = false;
 		} else if (open && !inHistory) {
 			pushed = true;
-			openLayer('dialog', key);
+			void openLayer('dialog', key);
 		} else if (!open && inHistory) {
-			closeLayer('dialog', (v) => v === key);
+			void closeLayer('dialog', (v) => v === key);
 		} else if (!open) {
 			pushed = false;
 		}
 	});
 
+	// a modal dialog is in the browser's top layer, above the ambient screen, and makes everything
+	// else inert: it makes way while the ambient screen shows, and is back after
+	const shown = $derived(open && !ambient.open);
 	$effect(() => {
-		if (open && !dialog.open) dialog.showModal();
-		if (!open && dialog.open) dialog.close();
+		if (shown && !dialog.open) dialog.showModal();
+		if (!shown && dialog.open) dialog.close();
 	});
 
 	const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
@@ -59,6 +63,7 @@
 		widths[size]
 	]}
 	onclose={() => {
+		if (ambient.open) return;
 		open = false;
 		onclose?.();
 	}}

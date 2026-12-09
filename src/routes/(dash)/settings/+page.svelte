@@ -12,9 +12,11 @@
 	import {
 		AMBIENT_AFTER,
 		afterLabel,
+		HOME_AFTER,
 		SCHEMES,
 		SCREEN_OFF_AFTER,
 		type AmbientAfter,
+		type HomeAfter,
 		type SchemeId,
 		type ScreenOffAfter,
 		type ThemeChoice
@@ -24,23 +26,17 @@
 		theme: current,
 		scheme: currentScheme,
 		ambientAfter,
+		homeAfter,
 		screenOffAfter
 	} = $derived(await getDeviceSettings());
 	const apkDownload = $derived(await getApkDownload(page.url.origin));
 
-	async function chooseAmbientAfter(seconds: AmbientAfter) {
+	/** Saves a setting of this tablet; `failed` is the toast when that does not work. */
+	async function save(patch: Parameters<typeof setDeviceSettings>[0], failed: string) {
 		try {
-			await setDeviceSettings({ ambientAfter: seconds });
+			await setDeviceSettings(patch);
 		} catch (e) {
-			toast.error('Could not save the ambient screen setting', e);
-		}
-	}
-
-	async function chooseScreenOffAfter(seconds: ScreenOffAfter) {
-		try {
-			await setDeviceSettings({ screenOffAfter: seconds });
-		} catch (e) {
-			toast.error('Could not save the screen setting', e);
+			toast.error(failed, e);
 		}
 	}
 
@@ -148,13 +144,27 @@
 <Card
 	class="border border-line"
 	title="Ambient screen"
-	description="For you on this tablet. When nobody touches it for this long, it goes back to the home screen and shows the ambient screen."
+	description="For you on this tablet. When nobody touches it for this long, it shows the ambient screen."
 >
 	<Segmented
 		label="Ambient screen after"
 		options={AMBIENT_AFTER.map((s) => ({ value: s, label: afterLabel(s) }))}
 		value={ambientAfter}
-		onchange={chooseAmbientAfter}
+		onchange={(s: AmbientAfter) =>
+			save({ ambientAfter: s }, 'Could not save the ambient screen setting')}
+	/>
+</Card>
+
+<Card
+	class="border border-line"
+	title="Home screen"
+	description="For you on this tablet. When nobody touches it for this long, it goes back to the home screen, behind the ambient screen if that shows. The apps stay as they were."
+>
+	<Segmented
+		label="Home screen after"
+		options={HOME_AFTER.map((s) => ({ value: s, label: afterLabel(s) }))}
+		value={homeAfter}
+		onchange={(s: HomeAfter) => save({ homeAfter: s }, 'Could not save the home screen setting')}
 	/>
 </Card>
 
@@ -167,7 +177,8 @@
 		label="Screen off after"
 		options={SCREEN_OFF_AFTER.map((s) => ({ value: s, label: afterLabel(s) }))}
 		value={screenOffAfter}
-		onchange={chooseScreenOffAfter}
+		onchange={(s: ScreenOffAfter) =>
+			save({ screenOffAfter: s }, 'Could not save the screen setting')}
 	/>
 </Card>
 

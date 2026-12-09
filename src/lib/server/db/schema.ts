@@ -11,6 +11,7 @@ import {
 import {
 	DEVICE_DEFAULTS,
 	type AmbientAfter,
+	type HomeAfter,
 	type SchemeId,
 	type ScreenOffAfter,
 	type ThemeChoice
@@ -119,6 +120,10 @@ export const userDevice = sqliteTable(
 			.$type<AmbientAfter>()
 			.notNull()
 			.default(DEVICE_DEFAULTS.ambientAfter),
+		homeAfter: integer('home_after')
+			.$type<HomeAfter>()
+			.notNull()
+			.default(DEVICE_DEFAULTS.homeAfter),
 		screenOffAfter: integer('screen_off_after')
 			.$type<ScreenOffAfter>()
 			.notNull()

@@ -18,7 +18,10 @@ const HOUR = 3_600_000;
 export type UserDevice = typeof userDevice.$inferSelect;
 export type UserDeviceKey = Pick<UserDevice, 'userId' | 'deviceId'>;
 export type UserDevicePatch = Partial<
-	Pick<UserDevice, 'unlockedUntil' | 'ambientAfter' | 'screenOffAfter' | 'theme' | 'scheme'>
+	Pick<
+		UserDevice,
+		'unlockedUntil' | 'ambientAfter' | 'homeAfter' | 'screenOffAfter' | 'theme' | 'scheme'
+	>
 >;
 
 const byKey = (key: UserDeviceKey) =>
@@ -122,6 +125,7 @@ export async function listDevices(userId?: string) {
 			name: device.name,
 			username: user.username,
 			ambientAfter: userDevice.ambientAfter,
+			homeAfter: userDevice.homeAfter,
 			screenOffAfter: userDevice.screenOffAfter,
 			theme: userDevice.theme,
 			scheme: userDevice.scheme,
