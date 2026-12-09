@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight, CloudOff, MapPin, RotateCw } from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import { firstWeekday, timeLabel } from '#lib/clock.svelte.js';
 	import { errorMessage } from '#lib/notifications.svelte.js';
@@ -106,9 +107,11 @@
 		>
 			<section class="grid gap-3">
 				<header class="flex items-center gap-2">
-					<h1 class="mr-auto text-3xl font-bold tracking-tight first-letter:uppercase">
-						{monthTitle}
-					</h1>
+					<AppTitle class="mr-auto">
+						<h1 class="text-3xl font-bold tracking-tight first-letter:uppercase">
+							{monthTitle}
+						</h1>
+					</AppTitle>
 					{#if shownMonth !== monthStart(live.today) || picked}
 						<Button
 							variant="surface"

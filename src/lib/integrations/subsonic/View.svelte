@@ -1,8 +1,8 @@
 <!-- A Subsonic server: albums, artists, playlists, search, and the tablet's player. -->
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { ChevronLeft, ListMusic } from '@lucide/svelte';
-	import Button from '#lib/components/ui/Button.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
+	import { ListMusic } from '@lucide/svelte';
 	import Segmented from '#lib/components/ui/Segmented.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import ViewState from '#lib/services/view/ViewState.svelte';
@@ -62,13 +62,13 @@
 	<div bind:this={scroller} class="min-h-0 flex-1 scrollbar-thin overflow-y-auto">
 		<div class="mx-auto grid max-w-6xl gap-6 px-4 pt-6 pb-10 md:px-10 md:pt-10">
 			<header class="flex flex-wrap items-center gap-3">
-				{#if page && !searching}
-					<Button variant="ghost" size="icon" aria-label="Back" onclick={back}>
-						<ChevronLeft />
-					</Button>
-					<h1 class="mr-auto text-3xl font-bold tracking-tight">{connection.name}</h1>
-				{:else}
+				<AppTitle
+					onback={page && !searching ? back : undefined}
+					class={[page && !searching && 'mr-auto']}
+				>
 					<h1 class="text-3xl font-bold tracking-tight">{connection.name}</h1>
+				</AppTitle>
+				{#if !page || searching}
 					<Segmented
 						label="Library"
 						showLabel={false}

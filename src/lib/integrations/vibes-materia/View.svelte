@@ -4,6 +4,7 @@
 	import { CloudOff, House, RotateCw, Sparkles } from '@lucide/svelte';
 	import { activateScene, getHubState, hubAct } from './vibes-materia.remote';
 	import Button from '#lib/components/ui/Button.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import Segmented from '#lib/components/ui/Segmented.svelte';
 	import { errorMessage, notifier } from '#lib/notifications.svelte.js';
@@ -131,7 +132,9 @@
 	<div class="size-full scrollbar-thin overflow-y-auto">
 		<div class="mx-auto grid max-w-6xl gap-6 px-4 pt-6 pb-16 md:px-10 md:pt-10">
 			<header class="flex flex-wrap items-end justify-between gap-3">
-				<h1 class="text-3xl font-bold tracking-tight">{room ?? connection.name}</h1>
+				<AppTitle>
+					<h1 class="text-3xl font-bold tracking-tight">{room ?? connection.name}</h1>
+				</AppTitle>
 				{#if hub.error}
 					<span class="flex items-center gap-1.5 text-sm text-warning">
 						<CloudOff class="size-4" />Connection lost, showing the last state

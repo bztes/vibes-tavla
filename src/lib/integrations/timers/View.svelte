@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { AlarmClock, CloudOff, Plus, RotateCw, Timer, X } from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
 	import Dialog from '#lib/components/ui/Dialog.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -86,7 +87,9 @@
 		>
 			<section class="grid content-start gap-4" aria-labelledby="timers-heading">
 				<header class="flex items-center justify-between gap-4">
-					<h2 id="timers-heading" class="text-2xl font-bold tracking-tight">Timers</h2>
+					<AppTitle>
+						<h2 id="timers-heading" class="text-2xl font-bold tracking-tight">Timers</h2>
+					</AppTitle>
 					<Button variant="surface" onclick={newTimer}><Plus />Timer</Button>
 				</header>
 

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { Cast } from '@lucide/svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
 	import type { ConnectionInfo } from '../types';
 	import { listReceivers } from './dlna.remote';
 	import ReceiverCard from './components/ReceiverCard.svelte';
@@ -22,7 +23,9 @@
 {:else}
 	<div class="size-full scrollbar-thin overflow-y-auto">
 		<div class="mx-auto grid max-w-xl gap-4 px-4 pt-6 pb-10 md:px-10 md:pt-16">
-			<h1 class="mb-2 truncate text-3xl font-bold tracking-tight">{connection.name}</h1>
+			<AppTitle class="mb-2">
+				<h1 class="truncate text-3xl font-bold tracking-tight">{connection.name}</h1>
+			</AppTitle>
 			{#each receivers as receiver (receiver.id)}
 				<ReceiverCard {connection} {receiver} />
 			{/each}

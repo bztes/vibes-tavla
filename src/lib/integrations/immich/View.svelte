@@ -1,9 +1,8 @@
 <!-- An Immich server: albums, an album's photos, smart search, and the picture frame. -->
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { ChevronLeft } from '@lucide/svelte';
 	import { searchPhotos } from './immich.remote';
-	import Button from '#lib/components/ui/Button.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import ViewState from '#lib/services/view/ViewState.svelte';
 	import type { ConnectionInfo } from '../types';
@@ -42,12 +41,9 @@
 <div bind:this={scroller} class="size-full scrollbar-thin overflow-y-auto">
 	<div class="mx-auto grid max-w-6xl gap-6 px-4 pt-6 pb-10 md:px-10 md:pt-10">
 		<header class="flex flex-wrap items-center gap-3">
-			{#if opened && !searching}
-				<Button variant="ghost" size="icon" aria-label="Back" onclick={back}>
-					<ChevronLeft />
-				</Button>
-			{/if}
-			<h1 class="text-3xl font-bold tracking-tight">{connection.name}</h1>
+			<AppTitle onback={opened && !searching ? back : undefined}>
+				<h1 class="text-3xl font-bold tracking-tight">{connection.name}</h1>
+			</AppTitle>
 			<SearchField
 				class="ml-auto sm:w-80"
 				placeholder="Search photos, e.g. beach at sunset"

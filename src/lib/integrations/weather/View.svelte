@@ -12,6 +12,7 @@
 		Wind
 	} from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import AppTitle from '#lib/components/dash/AppTitle.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import { errorMessage } from '#lib/notifications.svelte.js';
 	import type { ConnectionInfo } from '../types';
@@ -64,7 +65,9 @@
 	<div class="size-full scrollbar-thin overflow-y-auto">
 		<div class="mx-auto grid max-w-5xl gap-6 px-4 pt-6 pb-10 md:px-10 md:pt-10">
 			<header class="grid gap-1">
-				<h1 class="text-3xl font-bold tracking-tight">{w.place.split(',')[0]}</h1>
+				<AppTitle>
+					<h1 class="text-3xl font-bold tracking-tight">{w.place.split(',')[0]}</h1>
+				</AppTitle>
 				<p class="text-sm text-muted">
 					{w.place.split(',').slice(1).join(',').trim()}
 					{#if w.place.includes(',')}·{/if}
