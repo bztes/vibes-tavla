@@ -1,5 +1,27 @@
 # @bztes/vibes-tavla
 
+## 0.8.0
+
+### Minor Changes
+
+- [`25d71cf`](https://github.com/bztes/vibes-tavla/commit/25d71cf32bf93044e6a99f7079332be7fa883254) Thanks [@bztes](https://github.com/bztes)! - Back closes the ambient screen, which now covers dialogs; apps keep their state behind it.
+
+- [`c4f9e20`](https://github.com/bztes/vibes-tavla/commit/c4f9e203d8d9855dc8e47f74ffaef28d27d92102) Thanks [@bztes](https://github.com/bztes)! - Every app's start page has a back button to the home screen.
+
+- [`396ed31`](https://github.com/bztes/vibes-tavla/commit/396ed31ba89b1c605e9c156b3a116af220120b15) Thanks [@bztes](https://github.com/bztes)! - Receivers tell the tablets what they play through their own events instead of being polled.
+
+- [`25d71cf`](https://github.com/bztes/vibes-tavla/commit/25d71cf32bf93044e6a99f7079332be7fa883254) Thanks [@bztes](https://github.com/bztes)! - New setting: go back to the home screen after a while without a touch.
+
+- [`c95aebc`](https://github.com/bztes/vibes-tavla/commit/c95aebced291a98e52fc129aceac2d0345ba25e1) Thanks [@bztes](https://github.com/bztes)! - The music player has a volume slider, for the tablet or the receiver it plays on.
+
+### Patch Changes
+
+- [`b209c44`](https://github.com/bztes/vibes-tavla/commit/b209c44718372c985468d474fb83af7b4e18d8cd) Thanks [@bztes](https://github.com/bztes)! - The volume slider spans the receiver's whole range, also on receivers that go up to 30 or 60.
+
+- [`bdcac0a`](https://github.com/bztes/vibes-tavla/commit/bdcac0ad05e0a524c918174905254c223c60ba71) Thanks [@bztes](https://github.com/bztes)! - Seeking a receiver no longer jumps to the start; its sliders keep the value let go.
+
+- [`34d06f4`](https://github.com/bztes/vibes-tavla/commit/34d06f4898202aa23b788ecf6487d0ec4cdb2f68) Thanks [@bztes](https://github.com/bztes)! - Slider handles line up with their fill and sit centered in the track.
+
 ## 0.7.1
 
 ### Patch Changes
