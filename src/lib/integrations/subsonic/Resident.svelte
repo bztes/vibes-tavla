@@ -3,6 +3,7 @@
 	import { notifier, type ToastHandle } from '#lib/notifications.svelte.js';
 	import type { ConnectionInfo } from '../types';
 	import { screen } from '#lib/screen.svelte.js';
+	import { followCast } from '#lib/services/cast/index.js';
 	import { player } from './player.svelte';
 
 	/** the Subsonic connections */
@@ -22,8 +23,6 @@
 
 	/** After this many songs in a row failed, the server is likely gone: stop instead of skipping on. */
 	const MAX_FAILURES = 3;
-	/** How often the player asks a receiver what it plays. */
-	const SYNC_MS = 2000;
 	let failures = 0;
 	let autoplayHint: ToastHandle | undefined;
 
@@ -40,8 +39,15 @@
 
 	// on a receiver: follow what it plays, also while the screen is off (the next song has to start)
 	$effect(() => {
-		if (!player.receiver || !player.current) return;
-		const id = setInterval(() => void player.sync(), SYNC_MS);
+		const receiver = player.receiver;
+		if (!receiver || !player.current) return;
+		return followCast(receiver, () => void player.sync());
+	});
+
+	// the receiver tells only what changes: the position counts on here
+	$effect(() => {
+		if (!player.receiver || !player.playing) return;
+		const id = setInterval(() => player.tick(), 1000);
 		return () => clearInterval(id);
 	});
 

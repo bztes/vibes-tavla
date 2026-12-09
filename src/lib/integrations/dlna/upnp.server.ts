@@ -53,17 +53,29 @@ export interface Renderer {
 	model: string;
 	/** where its description was read */
 	location: string;
-	avTransport: { type: string; control: string };
-	rendering?: { type: string; control: string };
+	avTransport: UpnpService;
+	rendering?: UpnpService;
+}
+
+export interface UpnpService {
+	type: string;
+	/** where its actions are called */
+	control: string;
+	/** where its events are subscribed to, if it has any */
+	events?: string;
 }
 
 /** Reads a renderer from its description; undefined for devices that play nothing. */
 export function parseDescription(xml: string, location: string): Renderer | undefined {
 	const base = tag(xml, 'URLBase') || location;
-	const services = all(xml, 'service').map((s) => ({
-		type: tag(s, 'serviceType') ?? '',
-		control: new URL(tag(s, 'controlURL') ?? '', base).href
-	}));
+	const services = all(xml, 'service').map((s): UpnpService => {
+		const events = tag(s, 'eventSubURL');
+		return {
+			type: tag(s, 'serviceType') ?? '',
+			control: new URL(tag(s, 'controlURL') ?? '', base).href,
+			events: events ? new URL(events, base).href : undefined
+		};
+	});
 	const avTransport = services.find((s) => s.type.startsWith(AV_TRANSPORT));
 	if (!avTransport) return undefined;
 	const model = [tag(xml, 'manufacturer'), tag(xml, 'modelName')].filter(Boolean).join(' ');
@@ -136,7 +148,7 @@ export async function discover(ms = 3000): Promise<Renderer[]> {
 
 /** Calls a SOAP action (on instance 0, as all receivers have one); resolves with the response's body. */
 export async function soap(
-	service: { type: string; control: string },
+	service: UpnpService,
 	action: string,
 	args: Record<string, string | number> = {}
 ): Promise<string> {
@@ -163,6 +175,51 @@ export async function soap(
 		throw new ReceiverRefused(`The receiver refused ${action}: ${reason}`);
 	}
 	return text;
+}
+
+// ---- events (GENA) ----
+
+/** A subscription to a service's events: its id, and for how long it holds unless renewed. */
+export interface Subscription {
+	sid: string;
+	/** s */
+	timeout: number;
+}
+
+const ASK_TIMEOUT_S = 1800;
+
+async function subscription(res: Response, what: string): Promise<Subscription> {
+	await res.body?.cancel();
+	const sid = res.headers.get('sid');
+	if (!res.ok || !sid) throw new ReceiverRefused(`The receiver refused ${what} (${res.status})`);
+	const timeout = Number(/second-(\d+)/i.exec(res.headers.get('timeout') ?? '')?.[1]);
+	return { sid, timeout: timeout > 0 ? timeout : ASK_TIMEOUT_S };
+}
+
+/** Asks `service` to send its events to `callback` (NOTIFY requests). */
+export async function subscribeEvents(service: UpnpService, callback: string) {
+	if (!service.events) throw new ReceiverRefused('This receiver sends no events', 400);
+	const res = await fetchService(service.events, {
+		method: 'SUBSCRIBE',
+		headers: { callback: `<${callback}>`, nt: 'upnp:event', timeout: `Second-${ASK_TIMEOUT_S}` }
+	});
+	return subscription(res, 'to send events');
+}
+
+/** Keeps a subscription; fails if the receiver forgot it (restarted). */
+export async function renewEvents(service: UpnpService, sid: string) {
+	const res = await fetchService(service.events!, {
+		method: 'SUBSCRIBE',
+		headers: { sid, timeout: `Second-${ASK_TIMEOUT_S}` }
+	});
+	return subscription(res, 'to keep sending events');
+}
+
+/** Ends a subscription; quietly, as the receiver may be gone. */
+export async function unsubscribeEvents(service: UpnpService, sid: string) {
+	await fetchService(service.events!, { method: 'UNSUBSCRIBE', headers: { sid } })
+		.then((res) => res.body?.cancel())
+		.catch(() => {});
 }
 
 /** "H:MM:SS(.fff)" to seconds; 0 for what receivers send when they don't know ("NOT_IMPLEMENTED"). */

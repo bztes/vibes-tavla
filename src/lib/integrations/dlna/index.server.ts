@@ -3,6 +3,8 @@
  * its controls. A receiver fetches the media itself, through a link of `#lib/services/media/links.server`.
  */
 import { getRequestEvent } from '$app/server';
+import { openCallback } from '#lib/server/callbacks.js';
+import { publish, watchOnDemand } from '#lib/server/events.js';
 import { ServiceError } from '#lib/server/integrations/http.js';
 import { readState, updateState } from '#lib/server/integrations/state.js';
 import { mediaLink } from '#lib/services/media/links.server.js';
@@ -15,11 +17,17 @@ import {
 	discover,
 	formatTime,
 	parseTime,
+	renewEvents,
 	soap,
+	subscribeEvents,
 	tag,
+	unsubscribeEvents,
 	ReceiverRefused,
-	type Renderer
+	type Renderer,
+	type Subscription,
+	type UpnpService
 } from './upnp.server';
+import { RECEIVER_TOPIC, receiverTopic } from './types';
 
 export interface DlnaReceiver {
 	/** its id within the connection */
@@ -170,6 +178,7 @@ export async function cast(id: string, receiver: string, media: CastMedia) {
 		config
 	);
 	casts.set(keyOf(id, receiver), { uri, media });
+	changed(id, receiver);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -190,7 +199,7 @@ async function startPlaying(t: Renderer['avTransport']) {
 const play = (t: Renderer['avTransport']) => soap(t, 'Play', { Speed: 1 });
 
 export async function control(id: string, receiver: string, action: CastAction): Promise<void> {
-	await withReceiver(id, receiver, (r) => {
+	await withReceiver(id, receiver, async (r) => {
 		const t = r.avTransport;
 		switch (action.do) {
 			case 'play':
@@ -210,6 +219,7 @@ export async function control(id: string, receiver: string, action: CastAction):
 				});
 		}
 	});
+	changed(id, receiver);
 }
 
 const STATES: Record<string, CastStatus['state']> = {
@@ -221,7 +231,27 @@ const STATES: Record<string, CastStatus['state']> = {
 	NO_MEDIA_PRESENT: 'stopped'
 };
 
+/** How long an answer of a receiver is shared: the tablets that ask after one event ask it once. */
+const STATUS_MS = 1000;
+const statuses = new Map<string, { at: number; status: Promise<CastStatus> }>();
+
+/** What a receiver plays changed (a command, an event): asked anew, and the tablets are told. */
+function changed(id: string, receiver: string) {
+	statuses.delete(keyOf(id, receiver));
+	publish(receiverTopic(id, receiver));
+}
+
 export function status(id: string, receiver: string): Promise<CastStatus> {
+	const key = keyOf(id, receiver);
+	const known = statuses.get(key);
+	if (known && Date.now() - known.at < STATUS_MS) return known.status;
+	const asked = { at: Date.now(), status: askStatus(id, receiver) };
+	statuses.set(key, asked);
+	asked.status.catch(() => statuses.get(key) === asked && statuses.delete(key));
+	return asked.status;
+}
+
+function askStatus(id: string, receiver: string): Promise<CastStatus> {
 	return withReceiver(id, receiver, async (r) => {
 		const [transport, position, volume] = await Promise.all([
 			soap(r.avTransport, 'GetTransportInfo'),
@@ -244,6 +274,159 @@ export function status(id: string, receiver: string): Promise<CastStatus> {
 		};
 	});
 }
+
+// ---- following a receiver ----
+
+/** How often a receiver that sends no events is asked what it plays. */
+const POLL_MS = 2000;
+/** How long a receiver is asked before trying its events again. */
+const POLL_FOR_MS = 60_000;
+/** A receiver sends its state right after a subscription: without it, its events don't reach us. */
+const FIRST_EVENT_MS = 5000;
+
+/** Resolves after `ms`, or at once when `signal` aborts. */
+function wait(ms: number, signal: AbortSignal) {
+	return new Promise<void>((resolve) => {
+		const id = setTimeout(done, ms);
+		signal.addEventListener('abort', done, { once: true });
+		function done() {
+			clearTimeout(id);
+			signal.removeEventListener('abort', done);
+			resolve();
+		}
+	});
+}
+
+/** the receivers whose events did not reach the server, so that is logged once */
+const unheard = new Set<string>();
+
+/**
+ * Follows a receiver through its events until they stop (it restarted, went away) or `signal`
+ * aborts. Throws if it sends none.
+ */
+async function followEvents(id: string, receiverId: string, origin: string, signal: AbortSignal) {
+	const { config } = await getSettings<DlnaConfig>(id, 'dlna');
+	const renderer = await withReceiver(id, receiverId, (r) => Promise.resolve(r), config);
+	const base = (config.base || origin).replace(/\/+$/, '');
+	const key = keyOf(id, receiverId);
+
+	let first: () => void = () => {};
+	const firstEvent = new Promise<void>((resolve) => (first = resolve));
+	// where the receiver sends its events (NOTIFY requests)
+	const callback = openCallback(async (request) => {
+		if (request.method !== 'NOTIFY') return new Response(null, { status: 405 });
+		// read, not cancelled: cancelling closes the connection before the answer goes out
+		await request.arrayBuffer();
+		first();
+		changed(id, receiverId);
+		return new Response();
+	});
+	const subscriptions: { service: UpnpService; subscription: Subscription }[] = [];
+	try {
+		const services = [renderer.avTransport, renderer.rendering];
+		for (const [i, service] of services.entries()) {
+			if (!service?.events) continue;
+			const subscription = await subscribeEvents(service, base + callback.path).catch((e) => {
+				// the volume's events are a bonus; without the playback's, there is nothing to follow
+				if (i === 0) throw e;
+			});
+			if (subscription) subscriptions.push({ service, subscription });
+		}
+		if (!subscriptions.length) throw new ServiceError('No events');
+
+		const timedOut = await Promise.race([
+			firstEvent.then(() => false),
+			wait(FIRST_EVENT_MS, signal).then(() => true)
+		]);
+		if (signal.aborted) return;
+		if (timedOut) {
+			if (!unheard.has(key))
+				console.warn(
+					`dlna: the events of receiver ${receiverId} do not reach ${base}; asking it every ${POLL_MS / 1000} s instead`
+				);
+			unheard.add(key);
+			throw new ServiceError('No events reach us');
+		}
+		unheard.delete(key);
+
+		while (!signal.aborted) {
+			const shortest = Math.min(...subscriptions.map((s) => s.subscription.timeout));
+			await wait((shortest * 1000) / 2, signal);
+			if (signal.aborted) return;
+			for (const s of subscriptions)
+				s.subscription = await renewEvents(s.service, s.subscription.sid);
+		}
+	} finally {
+		callback.close();
+		for (const s of subscriptions) void unsubscribeEvents(s.service, s.subscription.sid);
+	}
+}
+
+/** What a poll of a receiver saw: its status, or why it did not answer; and when. */
+interface Seen {
+	status?: CastStatus;
+	error?: string;
+	at: number;
+}
+
+/** Whether the tablets would show `now` differently from `before`, the position counted on. */
+function differs(before: Seen | undefined, now: Seen) {
+	if (!before || before.error !== now.error) return true;
+	if (!before.status || !now.status) return before.status !== now.status;
+	const { time: was, ...rest } = before.status;
+	const { time: is, ...restNow } = now.status;
+	if (JSON.stringify(rest) !== JSON.stringify(restNow)) return true;
+	const expected = before.status.state === 'playing' ? was + (now.at - before.at) / 1000 : was;
+	// the tablets count the position on themselves: a seek is news, the seconds passing aren't
+	return Math.abs(is - expected) > 3;
+}
+
+/** Follows a receiver by asking it every POLL_MS, for `ms`. */
+async function poll(
+	id: string,
+	receiverId: string,
+	ms: number,
+	last: { seen?: Seen },
+	signal: AbortSignal
+) {
+	const until = Date.now() + ms;
+	while (!signal.aborted && Date.now() < until) {
+		statuses.delete(keyOf(id, receiverId));
+		const now: Seen = await status(id, receiverId).then(
+			(status) => ({ status, at: Date.now() }),
+			(e: unknown) => ({ error: e instanceof Error ? e.message : String(e), at: Date.now() })
+		);
+		if (differs(last.seen, now)) {
+			publish(receiverTopic(id, receiverId));
+			last.seen = now;
+		}
+		await wait(POLL_MS, signal);
+	}
+}
+
+/** Follows a receiver while a tablet shows it: by its events, else by asking it. */
+async function follow(topic: string, origin: string, signal: AbortSignal) {
+	const [id, receiverId] = topic.slice(RECEIVER_TOPIC.length).split('/');
+	const last: { seen?: Seen } = {};
+	while (!signal.aborted) {
+		try {
+			await followEvents(id, receiverId, origin, signal);
+		} catch (e) {
+			// a receiver taken out of the connection, or a connection deleted: nothing to follow
+			if ((e as { status?: number }).status === 404) return;
+			if (!(e instanceof ServiceError)) console.warn(`dlna ${topic}:`, e);
+		}
+		// the receiver forgot us or never answered: something may have changed meanwhile
+		if (!signal.aborted) publish(topic);
+		await poll(id, receiverId, POLL_FOR_MS, last, signal);
+	}
+}
+
+watchOnDemand(RECEIVER_TOPIC, (topic, { origin }) => {
+	const stop = new AbortController();
+	void follow(topic, origin, stop.signal);
+	return () => stop.abort();
+});
 
 /** receivers on the network, for the settings form. */
 export async function findReceivers() {

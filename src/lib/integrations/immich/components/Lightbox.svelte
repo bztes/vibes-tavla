@@ -13,13 +13,13 @@
 		castStatus,
 		castTo,
 		controlCast,
+		followCast,
 		isCasting,
 		stopCast,
 		type CastStatus,
 		type CastTarget
 	} from '#lib/services/cast/index.js';
 	import { notifier } from '#lib/notifications.svelte.js';
-	import { poll } from '#lib/integrations/poll.svelte.js';
 	import { formatDay, photoUrl, type Photo } from '../types';
 
 	interface Props {
@@ -139,18 +139,17 @@
 	const receiverPlaying = $derived(receiverState === 'playing' || receiverState === 'loading');
 
 	// follows the video on the receiver, so its button shows play or pause
-	poll(() => {
+	$effect(() => {
 		const target = receiver;
 		const p = photo;
-		return {
-			async refresh() {
-				if (!target || !p?.video) return;
-				const s = await castStatus(target).catch(() => undefined);
-				if (receiver !== target || photo !== p) return;
-				receiverState = s && isCasting(s, connection, p.id) ? s.state : 'loading';
-			}
+		if (!target || !p?.video) return;
+		const update = async () => {
+			const s = await castStatus(target).catch(() => undefined);
+			if (receiver !== target || photo !== p) return;
+			receiverState = s && isCasting(s, connection, p.id) ? s.state : 'loading';
 		};
-	}, 2000);
+		return followCast(target, () => void update());
+	});
 
 	function toggleReceiver() {
 		if (!receiver) return;

@@ -5,6 +5,7 @@
  */
 import type { ConnectionInfo } from '#lib/integrations/types.js';
 import { notifier } from '#lib/notifications.svelte.js';
+import { onServerEvent } from '#lib/server-events.js';
 import { Service } from '../service';
 
 /** An item of another connection to play, as its `/media` route serves it. */
@@ -54,6 +55,8 @@ export interface Caster {
 	cast(connection: string, receiver: string, media: CastMedia): Promise<void>;
 	control(connection: string, receiver: string, action: CastAction): Promise<void>;
 	status(connection: string, receiver: string): Promise<CastStatus>;
+	/** the server-event topic that tells what plays on a receiver changed (`#lib/server-events`) */
+	topic(connection: string, receiver: string): string;
 }
 
 export const castService = new Service<Caster>('cast');
@@ -89,6 +92,34 @@ export const castTo = (t: CastTarget, media: CastMedia) =>
 
 export const castStatus = (t: CastTarget) =>
 	casterOf(t.connection).status(t.connection.id, t.receiver);
+
+/**
+ * Calls `fn` now and whenever what plays on `target` changed, until the returned function is
+ * called: for `castStatus` in it.
+ */
+export function followCast(target: CastTarget, fn: () => void) {
+	const stop = onServerEvent(
+		casterOf(target.connection).topic(target.connection.id, target.receiver),
+		fn
+	);
+	let stopped = false;
+	// not right away: called in an effect, it would ask for the status as part of that effect
+	queueMicrotask(() => stopped || fn());
+	return () => {
+		stopped = true;
+		stop();
+	};
+}
+
+/**
+ * Where a status's item is now, in s: its position counted on from `heardAt` (epoch ms) while it
+ * plays, as the receivers tell only when something changes.
+ */
+export function castPosition(s: CastStatus, heardAt: number, now = Date.now()) {
+	if (s.state !== 'playing') return s.time;
+	const time = s.time + Math.max(0, now - heardAt) / 1000;
+	return s.duration ? Math.min(time, s.duration) : time;
+}
 
 /** Whether a target's status shows `item` of `connection`, so what was cast from here is still on. */
 export const isCasting = (s: CastStatus | undefined, connection: string | null, item: string) =>

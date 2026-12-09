@@ -39,8 +39,11 @@ const PUBLIC = ['/login', '/setup'];
 
 /** Open to everyone, no login check at all: the liveness probe (Docker HEALTHCHECK) and the Android app download. */
 const OPEN = new Set(['/health', '/tavla.apk']);
-/** Also open: media links for TVs, whose token is the permission (`#lib/services/media/links.server`). */
-const OPEN_PREFIX = '/cast/';
+/**
+ * Also open: media links for TVs, whose token is the permission (`#lib/services/media/links.server`),
+ * and the callbacks of devices outside (`#lib/server/callbacks`), likewise.
+ */
+const OPEN_PREFIXES = ['/cast/', '/callback/'];
 
 /**
  * Remote functions that work without a login: the login forms of `login.remote.ts` (they
@@ -59,7 +62,7 @@ function remoteName(event: RequestEvent) {
 
 export const handle: Handle = async ({ event, resolve }) => {
 	await ensureDb();
-	if (OPEN.has(event.url.pathname) || event.url.pathname.startsWith(OPEN_PREFIX))
+	if (OPEN.has(event.url.pathname) || OPEN_PREFIXES.some((p) => event.url.pathname.startsWith(p)))
 		return resolve(event);
 
 	const token = event.cookies.get(SESSION_COOKIE);

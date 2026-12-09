@@ -3,6 +3,7 @@ import { settingsService } from '#lib/services/settings/index.js';
 import { viewService } from '#lib/services/view/index.js';
 import { castService } from '#lib/services/cast/index.js';
 import { castToReceiver, controlReceiver, getReceiverStatus, listReceivers } from './dlna.remote';
+import { receiverTopic } from './types';
 import View from './View.svelte';
 import Settings from './Settings.svelte';
 
@@ -25,5 +26,6 @@ castService.register(id, {
 		const status = getReceiverStatus({ connection, receiver });
 		await status.refresh();
 		return status;
-	}
+	},
+	topic: receiverTopic
 });

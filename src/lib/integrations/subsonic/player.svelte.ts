@@ -6,6 +6,7 @@ import { scrobble } from './subsonic.remote';
 import { screen } from '#lib/screen.svelte.js';
 import { notifier } from '#lib/notifications.svelte.js';
 import {
+	castPosition,
 	castStatus,
 	castTo,
 	controlCast,
@@ -13,6 +14,7 @@ import {
 	sameTarget,
 	type CastAction,
 	type CastMedia,
+	type CastStatus,
 	type CastTarget
 } from '#lib/services/cast/index.js';
 import { coverUrl, streamUrl, type Song } from './types';
@@ -183,12 +185,14 @@ class Player {
 			if (this.#heard) this.playing = false;
 			return;
 		}
+		this.#lastStatus = s.state === 'playing' ? { status: s, at: Date.now() } : null;
 		if (s.state === 'playing') {
 			this.#heard = true;
 			this.playing = true;
 			if (this.resumeAt) {
 				this.#control({ do: 'seek', seconds: this.resumeAt });
 				this.resumeAt = 0;
+				this.#lastStatus = null;
 			} else this.progress(s.time);
 			if (s.duration) this.duration = s.duration;
 		} else if (s.state === 'paused') {
@@ -200,6 +204,15 @@ class Player {
 			if (!total || this.time >= total - END_SLACK) this.next();
 			else this.playing = false;
 		}
+	}
+
+	/** what the receiver last said while playing, and when: the position counts on from there */
+	#lastStatus: { status: CastStatus; at: number } | null = null;
+
+	/** Counts the position on between the receiver's events; each second while it plays. */
+	tick() {
+		const last = this.#lastStatus;
+		if (this.receiver && last && this.playing) this.progress(castPosition(last.status, last.at));
 	}
 
 	/** from the audio element; the shown time stands still while the screen is off */

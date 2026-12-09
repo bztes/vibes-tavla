@@ -8,18 +8,13 @@
 	import { notifier, type ToastHandle } from '#lib/notifications.svelte.js';
 	import { refreshOn } from '#lib/server-events.js';
 	import { dismissNotification, getNotifications } from '#lib/remote/notifications.remote.js';
-	import { poll } from '#lib/integrations/poll.svelte.js';
 	import type { ConnectionInfo, NotificationInfo } from '#lib/integrations/types.js';
 
 	/** the connections shown on this tablet */
 	let { connections }: { connections: ConnectionInfo[] } = $props();
 
-	/** in case an event of the server was missed; the events bring changes at once */
-	const POLL_MS = 60_000;
-
 	const query = getNotifications();
-	// polled while the screen is off too: a notification turns it on
-	poll(() => query, POLL_MS, { background: true });
+	// the events come while the screen is off too: a notification turns it on
 	$effect(() => refreshOn('notifications', () => query));
 
 	/** the toasts shown here, by notification, with the version each shows */

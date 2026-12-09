@@ -10,7 +10,6 @@
 	import { playNotes, type Note } from '#lib/notification-sound.js';
 	import { screen } from '#lib/screen.svelte.js';
 	import { refreshOn } from '#lib/server-events.js';
-	import { poll } from '../../poll.svelte';
 	import type { ConnectionInfo } from '../../types';
 	import { timerActions } from '../actions';
 	import { liveTimers, type Ringing } from '../live.svelte';
@@ -18,8 +17,6 @@
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
-	/** in case an event of the server was missed; the events bring other tablets' changes at once */
-	const POLL_MS = 60_000;
 	const BEEP_EVERY_MS = 1500;
 	const BEEPS: Note[] = [0, 0.18, 0.36, 0.54].map((at) => [988, at, 0.12]);
 
@@ -31,8 +28,8 @@
 	const shown = $derived(live.ringing.filter((r) => !stopped.has(r.key)));
 	const ringing = $derived(shown.length > 0);
 
-	// while the screen is off too: a timer set on another tablet has to ring here
-	poll(() => live.query, POLL_MS, { background: true });
+	// the events bring other tablets' changes, also while the screen is off: a timer set on
+	// another tablet has to ring here
 	$effect(() => {
 		const id = connection.id;
 		return refreshOn(id, () => live.query, `timers:${id}`);

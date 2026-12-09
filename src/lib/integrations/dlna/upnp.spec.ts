@@ -8,8 +8,11 @@ import {
 	formatTime,
 	parseDescription,
 	parseTime,
+	renewEvents,
 	soap,
+	subscribeEvents,
 	tag,
+	unsubscribeEvents,
 	ReceiverRefused
 } from './upnp.server';
 
@@ -29,6 +32,7 @@ const DESCRIPTION = `<?xml version="1.0"?>
 			<service>
 				<serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
 				<controlURL>upnp/control/AVTransport1</controlURL>
+				<eventSubURL>/upnp/event/AVTransport1</eventSubURL>
 			</service>
 		</serviceList>
 	</device>
@@ -58,9 +62,11 @@ group('parseDescription', () => {
 		expect(r.udn).toBe('uuid:1234');
 		expect(r.avTransport).toEqual({
 			type: 'urn:schemas-upnp-org:service:AVTransport:1',
-			control: 'http://10.0.0.5:9197/dmr/upnp/control/AVTransport1'
+			control: 'http://10.0.0.5:9197/dmr/upnp/control/AVTransport1',
+			events: 'http://10.0.0.5:9197/upnp/event/AVTransport1'
 		});
 		expect(r.rendering?.control).toBe('http://10.0.0.5:9197/upnp/control/RenderingControl1');
+		expect(r.rendering?.events).toBeUndefined();
 	});
 
 	it('skips devices that cannot play', () => {
@@ -100,10 +106,21 @@ group('a receiver on the network', () => {
 	let server: Server;
 	let base: string;
 	const calls: { action: string; body: string }[] = [];
+	const subscriptions: { method: string; headers: Record<string, unknown> }[] = [];
 
 	beforeAll(async () => {
 		server = createServer((req, res) => {
 			if (req.method === 'GET') return res.end(DESCRIPTION);
+			if (req.method === 'SUBSCRIBE' || req.method === 'UNSUBSCRIBE') {
+				subscriptions.push({ method: req.method, headers: req.headers });
+				// a renewal of a subscription it forgot (it restarted)
+				if (req.headers.sid === 'uuid:forgotten') res.statusCode = 412;
+				else if (req.method === 'SUBSCRIBE') {
+					res.setHeader('sid', 'uuid:sub-1');
+					res.setHeader('timeout', 'Second-300');
+				}
+				return res.end();
+			}
 			let body = '';
 			req.on('data', (c: Buffer) => (body += c.toString()));
 			req.on('end', () => {
@@ -149,5 +166,30 @@ group('a receiver on the network', () => {
 		});
 		await expect(seek).rejects.toBeInstanceOf(ReceiverRefused);
 		await expect(seek).rejects.toThrow('Seek mode not supported');
+	});
+
+	it('sends its events where it is told, for as long as it says', async () => {
+		const r = await describe(`${base}/desc.xml`);
+		const sub = await subscribeEvents(r.avTransport, 'http://tablet:3000/upnp/abc');
+		expect(sub).toEqual({ sid: 'uuid:sub-1', timeout: 300 });
+		expect(subscriptions.at(-1)?.headers).toMatchObject({
+			callback: '<http://tablet:3000/upnp/abc>',
+			nt: 'upnp:event'
+		});
+
+		expect(await renewEvents(r.avTransport, sub.sid)).toEqual(sub);
+		expect(subscriptions.at(-1)?.headers).toMatchObject({ sid: 'uuid:sub-1' });
+		expect(subscriptions.at(-1)?.headers.callback).toBeUndefined();
+
+		await unsubscribeEvents(r.avTransport, sub.sid);
+		expect(subscriptions.at(-1)?.method).toBe('UNSUBSCRIBE');
+	});
+
+	it('fails to renew what it forgot, and has no events where none are described', async () => {
+		const r = await describe(`${base}/desc.xml`);
+		await expect(renewEvents(r.avTransport, 'uuid:forgotten')).rejects.toBeInstanceOf(
+			ReceiverRefused
+		);
+		await expect(subscribeEvents(r.rendering!, 'http://t/upnp/x')).rejects.toThrow('no events');
 	});
 });

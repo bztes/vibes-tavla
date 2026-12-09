@@ -3,21 +3,39 @@
 	import { CloudOff, Pause, Play, RotateCw, Square, Cast } from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Slider from '#lib/components/ui/Slider.svelte';
+	import { everySecond } from '#lib/clock.svelte.js';
 	import { errorMessage, notifier } from '#lib/notifications.svelte.js';
-	import { poll } from '../../poll.svelte.js';
+	import { refreshOn } from '#lib/server-events.js';
 	import type { ConnectionInfo } from '../../types';
 	import { controlReceiver, getReceiverStatus } from '../dlna.remote';
-	import type { CastAction } from '#lib/services/cast/index.js';
-	import type { ReceiverInfo } from '../types';
+	import { castPosition, type CastAction } from '#lib/services/cast/index.js';
+	import { receiverTopic, type ReceiverInfo } from '../types';
 
 	let { connection, receiver }: { connection: ConnectionInfo; receiver: ReceiverInfo } = $props();
 
 	const notify = $derived(notifier(connection));
 	const target = $derived({ connection: connection.id, receiver: receiver.id });
 	const status = $derived(getReceiverStatus(target));
-	poll(() => status, 2000);
+	// the server tells when the receiver changed
+	$effect(() =>
+		refreshOn(
+			receiverTopic(target.connection, target.receiver),
+			() => status,
+			`dlna:${target.connection}/${target.receiver}:status`
+		)
+	);
 
 	const s = $derived(status.current);
+	/** when `s` came: the position is counted on from there */
+	const heardAt = $derived.by(() => {
+		void s;
+		return Date.now();
+	});
+	const time = $derived.by(() => {
+		if (!s) return 0;
+		if (s.state === 'playing') everySecond();
+		return castPosition(s, heardAt);
+	});
 	const playing = $derived(s?.state === 'playing' || s?.state === 'loading');
 	const stopped = $derived(s?.state === 'stopped');
 	let busy = $state(false);
@@ -89,7 +107,7 @@
 	{#if s && !stopped && s.duration}
 		<Slider
 			label="Position"
-			value={s.time}
+			value={time}
 			max={s.duration}
 			format={(v: number) => `${clock(v)} / ${clock(s.duration)}`}
 			onchange={(seconds: number) => act({ do: 'seek', seconds })}
