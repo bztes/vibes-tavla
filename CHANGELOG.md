@@ -1,5 +1,21 @@
 # @bztes/vibes-tavla
 
+## 0.9.0
+
+### Minor Changes
+
+- [`70114bd`](https://github.com/bztes/vibes-tavla/commit/70114bd7d7f5189052e3e846b613c7b91c969843) Thanks [@bztes](https://github.com/bztes)! - Music and radio share one output, the tablet or a receiver, kept between visits.
+
+- [`6f5ed45`](https://github.com/bztes/vibes-tavla/commit/6f5ed459392125e27d1cf3c7f12b88dd05684258) Thanks [@bztes](https://github.com/bztes)! - Integrations provide outputs for audio, photos and videos; DLNA is one of them.
+
+- [`3fb89d3`](https://github.com/bztes/vibes-tavla/commit/3fb89d3b001c031af183242e29c335f6b68762a0) Thanks [@bztes](https://github.com/bztes)! - Radio: pin countries under Regions; Popular offers the pinned ones and the whole world.
+
+- [`c6cb7a2`](https://github.com/bztes/vibes-tavla/commit/c6cb7a2786bd3402355e7af95b3ae9451166b469) Thanks [@bztes](https://github.com/bztes)! - Radio: internet stations from radio-browser.info, shared favourites, playable on a receiver.
+
+### Patch Changes
+
+- [`f906dc1`](https://github.com/bztes/vibes-tavla/commit/f906dc1a1b3787fcd58db85e5e0c56cc5de0e5eb) Thanks [@bztes](https://github.com/bztes)! - Music and radio no longer play at the same time on a tablet.
+
 ## 0.8.0
 
 ### Minor Changes
