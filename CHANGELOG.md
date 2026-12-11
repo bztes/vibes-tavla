@@ -1,5 +1,11 @@
 # @bztes/vibes-tavla
 
+## 0.9.1
+
+### Patch Changes
+
+- [`1339fe3`](https://github.com/bztes/vibes-tavla/commit/1339fe35b1f83083aa5c906a5f21ce1a56907dd3) Thanks [@bztes](https://github.com/bztes)! - Android build: fetch dependencies via a Maven Central mirror and retry rate-limited downloads.
+
 ## 0.9.0
 
 ### Minor Changes
