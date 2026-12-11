@@ -19,16 +19,31 @@ export class ServiceError extends Error {
 	}
 }
 
-/** fetch with a timeout; network failures become a ServiceError. */
+/**
+ * fetch with a timeout; network failures become a ServiceError. With the caller's own `signal`
+ * (media passed on as it comes), the timeout is for the answer's start only, not its body.
+ */
 export async function fetchService(url: string, init: RequestInit = {}) {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let signal: AbortSignal;
+	if (init.signal) {
+		const late = new AbortController();
+		timer = setTimeout(
+			() => late.abort(new DOMException('No answer in time', 'TimeoutError')),
+			TIMEOUT_MS
+		);
+		signal = AbortSignal.any([init.signal, late.signal]);
+	} else signal = AbortSignal.timeout(TIMEOUT_MS);
 	try {
-		return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS) });
+		return await fetch(url, { ...init, signal });
 	} catch (e) {
 		const name = e instanceof Error ? e.name : '';
 		const host = new URL(url).host;
 		throw new ServiceError(
 			name === 'TimeoutError' ? `${host} did not answer in time` : `Could not reach ${host}`
 		);
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
