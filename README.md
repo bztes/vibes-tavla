@@ -1,6 +1,6 @@
 # Tavla
 
-A small, vibe-coded home dashboard for a wall tablet or a browser. Integrations (weather, calendars, timers and alarms, photos, music, smart home devices and more) are added in the app.
+A small, vibe-coded home dashboard for a wall tablet or a browser. Integrations (weather, calendars, timers and alarms, photos, music, internet radio, smart home devices and more) are added in the app.
 
 > [!WARNING]
 > A private fun project. Put it behind https (e.g. Caddy) before exposing it to the internet.

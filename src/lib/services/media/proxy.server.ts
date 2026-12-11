@@ -1,7 +1,7 @@
 /** Fetches an item a connection serves (`./index.server`) and passes it on, ranges included. */
 import { error } from '@sveltejs/kit';
 import { getSettings } from '#lib/services/settings/settings.server.js';
-import { fetchService, service } from '#lib/server/integrations/http.js';
+import { fetchLenient, fetchService, service } from '#lib/server/integrations/http.js';
 import { mediaService } from './index.server';
 
 const PASS_ON = [
@@ -23,11 +23,15 @@ export async function proxyMedia(
 	request: Request
 ): Promise<Response> {
 	const { integration, config } = await getSettings<Record<string, string>>(connection);
-	const target = mediaService.of(integration)?.(config, kind, item, url) ?? error(404, 'Not found');
+	const target =
+		(await service(async () =>
+			mediaService.of(integration)?.(config, kind, item, url, connection)
+		)) ?? error(404, 'Not found');
+	const get = target.lenient ? fetchLenient : fetchService;
 
 	const range = request.headers.get('range');
 	const res = await service(() =>
-		fetchService(target.url.href, {
+		get(target.url.href, {
 			headers: { ...target.headers, ...(range ? { range } : {}) },
 			signal: request.signal
 		})
