@@ -80,7 +80,7 @@
 					connection={connection.id}
 					{photos}
 					album={photos[index].album}
-					bind:index={() => index, (i) => (current = photos[i]?.id)}
+					bind:index={() => index, (i: number) => (current = photos[i]?.id)}
 					onclose={close}
 				/>
 			{:else}
