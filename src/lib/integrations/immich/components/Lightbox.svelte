@@ -8,17 +8,8 @@
 	import { ChevronLeft, ChevronRight, Pause, Play, X } from '@lucide/svelte';
 	import { screen } from '#lib/screen.svelte.js';
 	import Button from '#lib/components/ui/Button.svelte';
-	import CastButton from '#lib/services/cast/CastButton.svelte';
-	import {
-		castStatus,
-		castTo,
-		controlCast,
-		followCast,
-		isCasting,
-		stopCast,
-		type CastStatus,
-		type CastTarget
-	} from '#lib/services/cast/index.js';
+	import OutputButton from '#lib/services/output/OutputButton.svelte';
+	import { remote, type OutputTarget, type RemoteStatus } from '#lib/services/output/index.js';
 	import { notifier } from '#lib/notifications.svelte.js';
 	import { formatDay, photoUrl, type Photo } from '../types';
 
@@ -110,60 +101,64 @@
 		return () => clearTimeout(id);
 	});
 
-	/** the receiver that shows the photos too; null: only this tablet */
-	let receiver = $state<CastTarget | null>(null);
-	/** how long a photo has to stay before the receiver gets it, so swiping through does not flood it */
-	const CAST_AFTER_MS = 600;
+	/** the target that shows the photos too; null: only this tablet */
+	let output = $state<OutputTarget | null>(null);
+	/** how long a photo has to stay before the target gets it, so swiping through does not flood it */
+	const SEND_AFTER_MS = 600;
 
 	$effect(() => {
-		const target = receiver;
+		const target = output;
 		const p = photo;
 		if (!target || !p) return;
 		const id = setTimeout(() => {
-			castTo(target, {
-				connection,
-				kind: p.video ? 'video' : 'preview',
-				item: p.id,
-				title: p.name ?? formatDay(p.takenAt)
-			}).catch((e) =>
-				notifier(target.connection).error(`Could not show it on ${target.name}`, e, { key: 'cast' })
-			);
-		}, CAST_AFTER_MS);
+			remote
+				.send(target, {
+					connection,
+					kind: p.video ? 'video' : 'preview',
+					item: p.id,
+					title: p.name ?? formatDay(p.takenAt)
+				})
+				.catch((e) =>
+					notifier(target.connection).error(`Could not show it on ${target.name}`, e, {
+						key: 'output'
+					})
+				);
+		}, SEND_AFTER_MS);
 		return () => clearTimeout(id);
 	});
 
-	/** the receiver's state while it plays a video of this lightbox; undefined: no video on a receiver */
-	let receiverState = $derived<CastStatus['state'] | undefined>(
-		receiver && photo?.video ? 'loading' : undefined
+	/** the target's state while it plays a video of this lightbox; undefined: no video on a target */
+	let outputState = $derived<RemoteStatus['state'] | undefined>(
+		output && photo?.video ? 'loading' : undefined
 	);
-	const receiverPlaying = $derived(receiverState === 'playing' || receiverState === 'loading');
+	const outputPlaying = $derived(outputState === 'playing' || outputState === 'loading');
 
-	// follows the video on the receiver, so its button shows play or pause
+	// follows the video on the target, so its button shows play or pause
 	$effect(() => {
-		const target = receiver;
+		const target = output;
 		const p = photo;
 		if (!target || !p?.video) return;
 		const update = async () => {
-			const s = await castStatus(target).catch(() => undefined);
-			if (receiver !== target || photo !== p) return;
-			receiverState = s && isCasting(s, connection, p.id) ? s.state : 'loading';
+			const s = await remote.status(target).catch(() => undefined);
+			if (output !== target || photo !== p) return;
+			outputState = s && remote.has(s, connection, p.id) ? s.state : 'loading';
 		};
-		return followCast(target, () => void update());
+		return remote.follow(target, () => void update());
 	});
 
-	function toggleReceiver() {
-		if (!receiver) return;
-		receiverState = receiverPlaying ? 'paused' : 'playing';
-		void controlCast(receiver, { do: receiverState === 'playing' ? 'play' : 'pause' });
+	function toggleOutput() {
+		if (!output) return;
+		outputState = outputPlaying ? 'paused' : 'playing';
+		void remote.control(output, { do: outputState === 'playing' ? 'play' : 'pause' });
 	}
 
-	function stopReceiver() {
-		const target = receiver;
-		if (target) void stopCast(target);
+	function stopOutput() {
+		const target = output;
+		if (target) void remote.stop(target);
 	}
 
-	// closed: the receiver stops showing the photos
-	$effect(() => stopReceiver);
+	// closed: the target stops showing the photos
+	$effect(() => stopOutput);
 
 	/**
 	 * A removed video keeps downloading until the browser collects it: dropping its source ends the
@@ -214,7 +209,7 @@
 			{#key photo.id}
 				{@const src = photoUrl(connection, photo.id, 'preview')}
 				<div class="absolute inset-0" transition:fade={{ duration: playing ? 1200 : 150 }}>
-					{#if photo.video && !receiver}
+					{#if photo.video && !output}
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video
 							src={photoUrl(connection, photo.id, 'video')}
@@ -243,8 +238,8 @@
 					{/if}
 				</div>
 			{/key}
-			{#if receiver && receiverState}
-				<!-- the video plays on the receiver: its play and pause, always in reach -->
+			{#if output && outputState}
+				<!-- the video plays on the target: its play and pause, always in reach -->
 				<div
 					class="pointer-events-none absolute inset-0 grid place-items-center"
 					transition:fade={{ duration: 150 }}
@@ -253,20 +248,18 @@
 						<Button
 							size="icon-lg"
 							class="pointer-events-auto size-20 bg-black/50 text-white hover:bg-black/70 [&_svg]:size-9"
-							aria-label={receiverPlaying
-								? `Pause on ${receiver.name}`
-								: `Play on ${receiver.name}`}
-							onclick={toggleReceiver}
+							aria-label={outputPlaying ? `Pause on ${output.name}` : `Play on ${output.name}`}
+							onclick={toggleOutput}
 						>
-							{#if receiverPlaying}<Pause />{:else}<Play />{/if}
+							{#if outputPlaying}<Pause />{:else}<Play />{/if}
 						</Button>
 						<span class="rounded-full bg-black/50 px-3 py-1 text-sm text-white/80">
-							{receiverState === 'loading'
+							{outputState === 'loading'
 								? 'Starting on'
-								: receiverPlaying
+								: outputPlaying
 									? 'Playing on'
 									: 'Paused on'}
-							{receiver.name}
+							{output.name}
 						</span>
 					</div>
 				</div>
@@ -316,12 +309,13 @@
 				{#if album}<p class="truncate text-xs text-white/60">{album}</p>{/if}
 			</div>
 			<span class="text-sm text-white/60 tabular-nums">{index + 1} / {photos.length}</span>
-			<CastButton
-				target={receiver}
-				class="bg-white/10 hover:bg-white/20 {receiver ? 'text-primary' : 'text-white'}"
-				onpick={(t: CastTarget | null) => {
-					stopReceiver();
-					receiver = t;
+			<OutputButton
+				kind="image"
+				target={output}
+				class="bg-white/10 hover:bg-white/20 {output ? 'text-primary' : 'text-white'}"
+				onpick={(t: OutputTarget | null) => {
+					stopOutput();
+					output = t;
 					poke();
 				}}
 			/>

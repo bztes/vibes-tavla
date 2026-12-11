@@ -298,6 +298,17 @@ interface DidlItem {
 export const DLNA_FEATURES =
 	'DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000';
 
+/** The headers a receiver fetching media wants: what it may do with it, and how it is sent. */
+export function dlnaHeaders(request: Request): Record<string, string> {
+	return {
+		// receivers ask what they may do with it (seek by bytes) and refuse to play without an answer
+		...(request.headers.has('getcontentfeatures.dlna.org') && {
+			'contentFeatures.dlna.org': DLNA_FEATURES
+		}),
+		'transferMode.dlna.org': request.headers.get('transfermode.dlna.org') ?? 'Streaming'
+	};
+}
+
 const UPNP_CLASSES: Record<string, string> = {
 	audio: 'object.item.audioItem.musicTrack',
 	image: 'object.item.imageItem.photo'

@@ -12,8 +12,8 @@
 	} from '@lucide/svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Slider from '#lib/components/ui/Slider.svelte';
-	import CastButton from '#lib/services/cast/CastButton.svelte';
-	import type { CastTarget } from '#lib/services/cast/index.js';
+	import OutputButton from '#lib/services/output/OutputButton.svelte';
+	import type { OutputTarget } from '#lib/services/output/index.js';
 	import { audio } from '#lib/audio/audio.svelte.js';
 	import { player } from '../player.svelte';
 	import { describe, type Station } from '../types';
@@ -93,9 +93,10 @@
 			<Button variant="ghost" size="icon" aria-label="Stop" onclick={() => player.stop()}>
 				<Square />
 			</Button>
-			<CastButton
+			<OutputButton
+				kind="audio"
 				target={audio.output}
-				onpick={(target: CastTarget | null) => audio.playOn(target)}
+				onpick={(target: OutputTarget | null) => audio.playOn(target)}
 			/>
 			{#if audio.volume !== undefined}
 				<Button variant="ghost" size="icon" aria-label="Volume" popovertarget="radio-volume">

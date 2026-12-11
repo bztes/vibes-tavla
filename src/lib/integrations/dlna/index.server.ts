@@ -10,10 +10,11 @@ import { readState, updateState } from '#lib/server/integrations/state.js';
 import { mediaLink } from '#lib/services/media/links.server.js';
 import { proxyMedia } from '#lib/services/media/proxy.server.js';
 import { getSettings } from '#lib/services/settings/settings.server.js';
-import type { CastAction, CastMedia, CastStatus } from '#lib/services/cast/index.js';
+import type { OutputMedia, RemoteAction, RemoteStatus } from '#lib/services/output/index.js';
 import {
 	describe,
 	didl,
+	dlnaHeaders,
 	discover,
 	formatTime,
 	parseTime,
@@ -62,8 +63,8 @@ const renderers = new Map<string, Promise<Renderer>>();
 const missing = new Map<string, number>();
 const MISSING_MS = 30_000;
 
-/** What was cast last, by receiver: tells our media apart from what else plays on it. */
-const casts = new Map<string, { uri: string; media: CastMedia }>();
+/** What was sent last, by receiver: tells our media apart from what else plays on it. */
+const sent = new Map<string, { uri: string; media: OutputMedia }>();
 
 function rendererOf(id: string, receiver: DlnaReceiver): Promise<Renderer> {
 	const key = keyOf(id, receiver.id);
@@ -129,7 +130,7 @@ async function withReceiver<T>(
 	}
 }
 
-/** The receivers of a connection, for the cast picker and the view. */
+/** The receivers of a connection, for the output picker and the view. */
 export async function receivers(id: string) {
 	const { config } = await getSettings<DlnaConfig>(id, 'dlna');
 	return (config.receivers ?? []).map(({ id, name }) => ({ id, name }));
@@ -144,7 +145,7 @@ const DEFAULT_MIME: Record<string, string> = {
 };
 
 /** The type of an item, from the first byte of it. */
-async function mimeOf(media: CastMedia, url: URL) {
+async function mimeOf(media: OutputMedia, url: URL) {
 	const probe = new Request(url, { headers: { range: 'bytes=0-0' } });
 	const res = await proxyMedia(media.connection, media.kind, media.item, url, probe);
 	await res.body?.cancel();
@@ -153,11 +154,11 @@ async function mimeOf(media: CastMedia, url: URL) {
 }
 
 /** Plays an item of another connection on a receiver of the connection `id`. */
-export async function cast(id: string, receiver: string, media: CastMedia) {
+export async function send(id: string, receiver: string, media: OutputMedia) {
 	const { config } = await getSettings<DlnaConfig>(id, 'dlna');
 	const base = config.base || getRequestEvent().url.origin;
 	const link = (kind: string, item: string, search = '') =>
-		new URL(mediaLink(media.connection, kind, item, search), base).href;
+		new URL(mediaLink(media.connection, kind, item, search, dlnaHeaders), base).href;
 	const uri = link(media.kind, media.item);
 	// also checks that the item is one this user may see here
 	const mime = (await mimeOf(media, new URL(uri))) ?? 'application/octet-stream';
@@ -179,7 +180,7 @@ export async function cast(id: string, receiver: string, media: CastMedia) {
 		},
 		config
 	);
-	casts.set(keyOf(id, receiver), { uri, media });
+	sent.set(keyOf(id, receiver), { uri, media });
 	changed(id, receiver);
 }
 
@@ -212,7 +213,7 @@ async function startPlaying(t: Renderer['avTransport']) {
 
 const play = (t: Renderer['avTransport']) => soap(t, 'Play', { Speed: 1 });
 
-export function control(id: string, receiver: string, action: CastAction): Promise<void> {
+export function control(id: string, receiver: string, action: RemoteAction): Promise<void> {
 	const done = withReceiver(id, receiver, async (r) => {
 		const t = r.avTransport;
 		switch (action.do) {
@@ -221,7 +222,7 @@ export function control(id: string, receiver: string, action: CastAction): Promi
 			case 'pause':
 				return soap(t, 'Pause');
 			case 'stop':
-				casts.delete(keyOf(id, receiver));
+				sent.delete(keyOf(id, receiver));
 				return soap(t, 'Stop');
 			case 'seek':
 				return seek(t, action.seconds);
@@ -268,7 +269,7 @@ async function seek(t: Renderer['avTransport'], seconds: number) {
 /** Whether a position told is near the one counted on, in s: a few seconds off are no news. */
 const near = (told: number, expected: number) => Math.abs(told - expected) <= 3;
 
-const STATES: Record<string, CastStatus['state']> = {
+const STATES: Record<string, RemoteStatus['state']> = {
 	PLAYING: 'playing',
 	PAUSED_PLAYBACK: 'paused',
 	PAUSED_RECORDING: 'paused',
@@ -279,7 +280,7 @@ const STATES: Record<string, CastStatus['state']> = {
 
 /** How long an answer of a receiver is shared: the tablets that ask after one event ask it once. */
 const STATUS_MS = 1000;
-const statuses = new Map<string, { at: number; status: Promise<CastStatus> }>();
+const statuses = new Map<string, { at: number; status: Promise<RemoteStatus> }>();
 
 /** What a receiver plays changed (a command, an event): asked anew, and the tablets are told. */
 function changed(id: string, receiver: string) {
@@ -287,7 +288,7 @@ function changed(id: string, receiver: string) {
 	publish(receiverTopic(id, receiver));
 }
 
-export function status(id: string, receiver: string): Promise<CastStatus> {
+export function status(id: string, receiver: string): Promise<RemoteStatus> {
 	const key = keyOf(id, receiver);
 	const settled = seeking.get(key);
 	if (settled) return settled.then(() => status(id, receiver));
@@ -299,7 +300,7 @@ export function status(id: string, receiver: string): Promise<CastStatus> {
 	return asked.status;
 }
 
-function askStatus(id: string, receiver: string): Promise<CastStatus> {
+function askStatus(id: string, receiver: string): Promise<RemoteStatus> {
 	return withReceiver(id, receiver, async (r) => {
 		const [transport, position, volume, range] = await Promise.all([
 			soap(r.avTransport, 'GetTransportInfo'),
@@ -308,7 +309,7 @@ function askStatus(id: string, receiver: string): Promise<CastStatus> {
 			r.volume
 		]);
 		const uri = tag(position, 'TrackURI') ?? '';
-		const cast = casts.get(keyOf(id, receiver));
+		const last = sent.get(keyOf(id, receiver));
 		// the metadata is a DIDL-Lite document, escaped in the answer
 		const meta = tag(position, 'TrackMetaData') ?? '';
 		const level = Number(tag(volume, 'CurrentVolume'));
@@ -319,7 +320,7 @@ function askStatus(id: string, receiver: string): Promise<CastStatus> {
 			duration: parseTime(tag(position, 'TrackDuration')),
 			volume: volume && Number.isFinite(level) ? volumePercent(level, range) : undefined,
 			// some receivers don't report the URI while stopped: then it is still ours
-			media: cast && (!uri || uri === cast.uri) ? cast.media : undefined
+			media: last && (!uri || uri === last.uri) ? last.media : undefined
 		};
 	});
 }
@@ -413,7 +414,7 @@ async function followEvents(id: string, receiverId: string, origin: string, sign
 
 /** What a poll of a receiver saw: its status, or why it did not answer; and when. */
 interface Seen {
-	status?: CastStatus;
+	status?: RemoteStatus;
 	error?: string;
 	at: number;
 }

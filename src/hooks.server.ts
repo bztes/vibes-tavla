@@ -43,7 +43,7 @@ const OPEN = new Set(['/health', '/tavla.apk']);
  * Also open: media links for TVs, whose token is the permission (`#lib/services/media/links.server`),
  * and the callbacks of devices outside (`#lib/server/callbacks`), likewise.
  */
-const OPEN_PREFIXES = ['/cast/', '/callback/'];
+const OPEN_PREFIXES = ['/link/', '/callback/'];
 
 /**
  * Remote functions that work without a login: the login forms of `login.remote.ts` (they

@@ -138,18 +138,18 @@ group('volume', () => {
 group('didl', () => {
 	it('describes a song with its cover and length', () => {
 		const xml = didl({
-			url: 'http://h/cast/a?b&c',
+			url: 'http://h/link/a?b&c',
 			mime: 'audio/flac',
 			title: 'T',
 			artist: 'A',
-			cover: 'http://h/cast/c',
+			cover: 'http://h/link/c',
 			duration: 65
 		});
 		expect(xml).toContain('<upnp:class>object.item.audioItem.musicTrack</upnp:class>');
 		expect(xml).toContain('protocolInfo="http-get:*:audio/flac:DLNA.ORG_OP=01');
 		expect(xml).toContain('duration="0:01:05.000"');
-		expect(xml).toContain('>http://h/cast/a?b&amp;c</res>');
-		expect(xml).toContain('<upnp:albumArtURI>http://h/cast/c</upnp:albumArtURI>');
+		expect(xml).toContain('>http://h/link/a?b&amp;c</res>');
+		expect(xml).toContain('<upnp:albumArtURI>http://h/link/c</upnp:albumArtURI>');
 	});
 });
 
@@ -202,7 +202,7 @@ group('a receiver on the network', () => {
 		expect(tag(answer, 'CurrentTransportState')).toBe('PLAYING');
 		await soap(r.avTransport, 'SetAVTransportURI', {
 			InstanceID: 0,
-			CurrentURI: 'http://h/cast/x',
+			CurrentURI: 'http://h/link/x',
 			CurrentURIMetaData: '<DIDL-Lite/>'
 		});
 		expect(calls.at(-1)?.body).toContain(

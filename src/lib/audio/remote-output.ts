@@ -1,63 +1,42 @@
 /**
- * A receiver as an output, through the cast service. A receiver tells only what changes: the position
- * counts on here between its events, and a stop near the end of an item means it played through.
+ * A target that fetches the media itself and is told what to do (a `Remote`, such as a TV) as an
+ * output. It tells only what changes: the position counts on here between its events, and a stop
+ * near the end of an item means it played through. The tablet's audio on a target whose provider
+ * makes no audio output of its own.
  */
 import {
-	castPosition,
-	castStatus,
-	castTo,
-	controlCast,
-	followCast,
-	isCasting,
-	stopCast,
-	type CastAction,
-	type CastMedia,
-	type CastStatus,
-	type CastTarget
-} from '#lib/services/cast/index.js';
+	remote,
+	type OutputTarget,
+	type RemoteAction,
+	type RemoteStatus
+} from '#lib/services/output/index.js';
 import type { AudioItem, Output, OutputEvents } from './types';
 
-/** How close to its end an item stopping on the receiver counts as played through, s. */
+/** How close to its end an item stopping on the target counts as played through, s. */
 const END_SLACK = 10;
 
-/** The cast service, as the output uses it; replaced in tests. */
-export interface CastLink {
-	cast(target: CastTarget, media: CastMedia): Promise<void>;
-	control(target: CastTarget, action: CastAction): Promise<unknown>;
-	status(target: CastTarget): Promise<CastStatus>;
-	/** calls `fn` now and whenever what plays on `target` changed; returns the unfollow */
-	follow(target: CastTarget, fn: () => void): () => void;
-	/** stops quietly: for leaving the receiver */
-	stop(target: CastTarget): Promise<unknown>;
-}
+/** The remote calls the output makes; replaced in tests. */
+export type RemoteLink = Pick<typeof remote, 'send' | 'control' | 'status' | 'follow' | 'stop'>;
 
-const service: CastLink = {
-	cast: castTo,
-	control: controlCast,
-	status: castStatus,
-	follow: followCast,
-	stop: stopCast
-};
-
-export class CastOutput implements Output {
-	readonly #target: CastTarget;
+export class RemoteOutput implements Output {
+	readonly #target: OutputTarget;
 	#events: OutputEvents;
-	#link: CastLink;
+	#link: RemoteLink;
 	#item: AudioItem | undefined;
-	/** the item the receiver got last */
+	/** the item the target got last */
 	#sent: AudioItem | undefined;
-	/** the receiver played the item: when it stops now, it is over or someone stopped it */
+	/** the target played the item: when it stops now, it is over or someone stopped it */
 	#heard = false;
-	/** where to go once the receiver plays, s */
+	/** where to go once the target plays, s */
 	#resumeAt = 0;
 	#time = 0;
 	#duration = 0;
-	/** what the receiver last said while playing, and when: the position counts on from there */
-	#last: { status: CastStatus; at: number } | null = null;
+	/** what the target last said while playing, and when: the position counts on from there */
+	#last: { status: RemoteStatus; at: number } | null = null;
 	#unfollow: (() => void) | undefined;
 	#ticker: ReturnType<typeof setInterval> | undefined;
 
-	constructor(target: CastTarget, events: OutputEvents, link: CastLink = service) {
+	constructor(target: OutputTarget, events: OutputEvents, link: RemoteLink = remote) {
 		this.#target = target;
 		this.#events = events;
 		this.#link = link;
@@ -71,13 +50,13 @@ export class CastOutput implements Output {
 		this.#duration = item.media.duration ?? 0;
 		// followed while it has an item: on to the next item without a new follow
 		this.#unfollow ??= this.#link.follow(this.#target, () => void this.sync());
-		if (play) void this.#cast();
+		if (play) void this.#send();
 	}
 
 	play() {
 		if (!this.#item) return;
-		// a receiver that has not got the item yet (moved to while paused), or let go of it
-		if (this.#sent !== this.#item) void this.#cast();
+		// a target that has not got the item yet (moved to while paused), or let go of it
+		if (this.#sent !== this.#item) void this.#send();
 		else this.#control({ do: 'play' });
 	}
 
@@ -99,7 +78,7 @@ export class CastOutput implements Output {
 	seek(seconds: number) {
 		if (!this.#item) return;
 		this.#control({ do: 'seek', seconds });
-		// counted on from there until the receiver tells
+		// counted on from there until the target tells
 		const last = this.#last;
 		if (last) this.#setLast({ ...last.status, time: seconds });
 		this.#setTime(seconds);
@@ -117,7 +96,7 @@ export class CastOutput implements Output {
 		this.stop();
 	}
 
-	/** Follows the receiver: its position, pauses made with its remote, and the end of the item. */
+	/** Follows the target: its position, pauses made with its remote, and the end of the item. */
 	async sync() {
 		const item = this.#item;
 		if (!item) return;
@@ -125,8 +104,8 @@ export class CastOutput implements Output {
 		// something changed while asking
 		if (!s || this.#item !== item) return;
 		this.#events.volume(s.volume);
-		if (!isCasting(s, item.media.connection, item.media.item)) {
-			// the receiver plays something else now
+		if (!remote.has(s, item.media.connection, item.media.item)) {
+			// the target plays something else now
 			if (this.#heard) this.#events.paused();
 			this.#forget();
 			return;
@@ -154,14 +133,14 @@ export class CastOutput implements Output {
 		}
 	}
 
-	/** Counts the position on between the receiver's events; each second. */
+	/** Counts the position on between the target's events; each second. */
 	#tick() {
 		const last = this.#last;
-		if (last) this.#setTime(castPosition(last.status, last.at));
+		if (last) this.#setTime(remote.position(last.status, last.at));
 	}
 
-	/** What the receiver said while playing: counted on from there each second; null: it does not play. */
-	#setLast(status: CastStatus | null) {
+	/** What the target said while playing: counted on from there each second; null: it does not play. */
+	#setLast(status: RemoteStatus | null) {
 		this.#last = status && { status, at: Date.now() };
 		// a live stream has no position to count
 		if (status && !this.#item?.live) this.#ticker ??= setInterval(() => this.#tick(), 1000);
@@ -176,22 +155,22 @@ export class CastOutput implements Output {
 		this.#events.time(time);
 	}
 
-	async #cast() {
+	async #send() {
 		const item = this.#item;
 		if (!item) return;
 		try {
-			await this.#link.cast(this.#target, item.media);
+			await this.#link.send(this.#target, item.media);
 			if (this.#item === item) this.#sent = item;
 		} catch (e) {
 			if (this.#item === item) this.#events.unreachable(e);
 		}
 	}
 
-	#control(action: CastAction) {
+	#control(action: RemoteAction) {
 		void this.#link.control(this.#target, action);
 	}
 
-	/** The receiver no longer has the item: playing again sends it anew. */
+	/** The target no longer has the item: playing again sends it anew. */
 	#forget() {
 		this.#sent = undefined;
 		this.#heard = false;

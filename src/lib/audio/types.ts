@@ -1,16 +1,16 @@
 /**
  * What the audio manager plays and where. A source hands it items; an output (this tablet or a
- * receiver) plays them.
+ * target of the output service) plays them.
  */
 import type { ToastSource } from '#lib/notifications.svelte.js';
-import type { CastMedia } from '#lib/services/cast/index.js';
+import type { OutputMedia } from '#lib/services/output/index.js';
 
 /** One thing to play: a song, a station. */
 export interface AudioItem {
 	/** where this tablet streams it from */
 	url: string;
-	/** what a receiver gets; its title, artist, album and duration also go to the lock screen */
-	media: CastMedia;
+	/** what a target gets; its title, artist, album and duration also go to the lock screen */
+	media: OutputMedia;
 	/** a live stream: no position, pausing lets go of it, playing again tunes in anew */
 	live?: boolean;
 	/** a picture for the lock screen */
@@ -59,7 +59,7 @@ export interface OutputEvents {
 	unreachable(error: unknown): void;
 }
 
-/** Where items play: this tablet or a receiver. */
+/** Where items play: this tablet or a target. */
 export interface Output {
 	/** Takes `item`, from `at` s on; starts it if `play`. */
 	load(item: AudioItem, at: number, play: boolean): void;

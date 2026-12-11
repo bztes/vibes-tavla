@@ -1,6 +1,6 @@
 <!--
-	Where media plays: this tablet or a receiver of a connection that casts. Shows nothing while there is no
-	receiver on this device.
+	Where media plays: this tablet or a target that can play `kind`. Shows nothing while there is no such
+	target.
 -->
 <script lang="ts">
 	import { Cast, Check, Tablet } from '@lucide/svelte';
@@ -8,27 +8,29 @@
 	import { listConnections } from '#lib/remote/connections.remote.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Dialog from '#lib/components/ui/Dialog.svelte';
-	import { castTargets, sameTarget, type CastTarget } from './index';
+	import { outputTargets, sameTarget, type OutputKind, type OutputTarget } from './index';
 
 	interface Props {
+		/** what plays */
+		kind: OutputKind;
 		/** where it plays; null: on this tablet */
-		target: CastTarget | null;
-		onpick: (target: CastTarget | null) => void;
+		target: OutputTarget | null;
+		onpick: (target: OutputTarget | null) => void;
 		/** replaces the button's look, also the one that marks a picked target */
 		class?: string;
 	}
 
-	let { target, onpick, class: className }: Props = $props();
+	let { kind, target, onpick, class: className }: Props = $props();
 
 	const connections = $derived(await listConnections());
-	// the receivers' queries start before any await of this derived: started after one, they
+	// the targets' queries start before any await of this derived: started after one, they
 	// break the audio manager's state updates until a view has started them first
-	const targets = $derived(await castTargets(connections));
-	/** several connections cast: each receiver says which one it is of */
+	const targets = $derived(await outputTargets(connections, kind));
+	/** targets of several connections: each says which one it is of */
 	const mixed = $derived(new Set(targets.map((t) => t.connection.id)).size > 1);
 	let open = $state(false);
 
-	function pick(t: CastTarget | null) {
+	function pick(t: OutputTarget | null) {
 		open = false;
 		if (!sameTarget(t, target)) onpick(t);
 	}
@@ -39,7 +41,7 @@
 		variant="ghost"
 		size="icon"
 		class={className ?? (target ? 'text-primary hover:text-primary' : undefined)}
-		aria-label={target ? `Playing on ${target.name}` : 'Play on a receiver'}
+		aria-label={target ? `Playing on ${target.name}` : 'Play elsewhere'}
 		onclick={() => (open = true)}
 	>
 		<Cast />
@@ -47,7 +49,7 @@
 
 	<Dialog bind:open title="Play on" size="sm">
 		<ul class="-mx-3 -my-2 grid gap-1">
-			{#each [null, ...targets] as t (t ? `${t.connection.id}/${t.receiver}` : 'here')}
+			{#each [null, ...targets] as t (t ? `${t.connection.id}/${t.id}` : 'here')}
 				{@const Icon = t ? iconFor(t.connection.icon) : Tablet}
 				<li>
 					<button

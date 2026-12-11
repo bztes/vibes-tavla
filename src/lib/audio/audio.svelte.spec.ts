@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CastStatus, CastTarget } from '#lib/services/cast/index.js';
+import type { OutputTarget, RemoteStatus } from '#lib/services/output/index.js';
 import { AudioManager } from './audio.svelte';
-import { CastOutput, type CastLink } from './cast-output';
+import { RemoteOutput, type RemoteLink } from './remote-output';
 import type { AudioItem, AudioSource, Output, OutputEvents } from './types';
 
-const tv: CastTarget = {
-	connection: { id: 'tv', integration: 'caster', name: 'TV box', icon: 'tv' },
-	receiver: 'r1',
+const tv: OutputTarget = {
+	connection: { id: 'tv', integration: 'tv', name: 'TV box', icon: 'tv' },
+	id: 'r1',
 	name: 'Living room'
 };
 
@@ -20,7 +20,7 @@ class FakeOutput implements Output {
 	calls: string[] = [];
 	pos = 0;
 	constructor(
-		readonly target: CastTarget | null,
+		readonly target: OutputTarget | null,
 		readonly events: OutputEvents
 	) {}
 	load(item: AudioItem, at: number, play: boolean) {
@@ -105,7 +105,7 @@ describe('audio manager', () => {
 		expect(music.released).toHaveBeenCalledOnce();
 	});
 
-	it('moves what plays to a receiver, on where it was, and remembers it', () => {
+	it('moves what plays to a target, on where it was, and remembers it', () => {
 		const { audio, outputs, storage } = setup();
 		audio.play(source(), item('song'));
 		outputs[0].pos = 61;
@@ -148,7 +148,7 @@ describe('audio manager', () => {
 		expect(audio.playing).toBe(true);
 	});
 
-	it('keeps the tablet volume, not the receiver one', () => {
+	it('keeps the tablet volume, not the target one', () => {
 		const { audio, storage } = setup();
 		audio.setVolume(40);
 		expect(storage.getItem('audio-volume')).toBe('40');
@@ -162,13 +162,13 @@ describe('audio manager', () => {
 	});
 });
 
-describe('cast output', () => {
-	function receiver(status: Partial<CastStatus> = {}) {
-		let current: CastStatus = { state: 'stopped', time: 0, duration: 0, ...status };
+describe('remote output', () => {
+	function target(status: Partial<RemoteStatus> = {}) {
+		let current: RemoteStatus = { state: 'stopped', time: 0, duration: 0, ...status };
 		const calls: string[] = [];
-		const link: CastLink = {
-			cast: (_t, media) => {
-				calls.push(`cast ${media.item}`);
+		const link: RemoteLink = {
+			send: (_t, media) => {
+				calls.push(`send ${media.item}`);
 				current = { ...current, state: 'playing', media };
 				return Promise.resolve();
 			},
@@ -189,23 +189,23 @@ describe('cast output', () => {
 			blocked: vi.fn(),
 			unreachable: vi.fn()
 		};
-		const out = new CastOutput(tv, events, link);
-		const set = (s: Partial<CastStatus>) => (current = { ...current, ...s });
+		const out = new RemoteOutput(tv, events, link);
+		const set = (s: Partial<RemoteStatus>) => (current = { ...current, ...s });
 		return { out, events, calls, set };
 	}
 
-	it('goes on where it was once the receiver plays', async () => {
-		const { out, calls, set } = receiver();
+	it('goes on where it was once the target plays', async () => {
+		const { out, calls, set } = target();
 		out.load(item('song'), 30, true);
 		await Promise.resolve();
 		set({ time: 0, duration: 200 });
 		await out.sync();
-		expect(calls).toEqual(['cast song', '{"do":"seek","seconds":30}']);
+		expect(calls).toEqual(['send song', '{"do":"seek","seconds":30}']);
 		out.destroy();
 	});
 
 	it('tells a song played through from one stopped early', async () => {
-		const { out, events, set } = receiver({ duration: 200 });
+		const { out, events, set } = target({ duration: 200 });
 		out.load(item('song'), 0, true);
 		await Promise.resolve();
 		set({ time: 50 });
@@ -226,18 +226,18 @@ describe('cast output', () => {
 	});
 
 	it('lets go of a live stream when paused and tunes in anew', async () => {
-		const { out, calls } = receiver();
+		const { out, calls } = target();
 		out.load(item('station', true), 0, true);
 		await Promise.resolve();
 		out.pause();
 		out.play();
 		await Promise.resolve();
-		expect(calls).toEqual(['cast station', '{"do":"stop"}', 'cast station']);
+		expect(calls).toEqual(['send station', '{"do":"stop"}', 'send station']);
 		out.destroy();
 	});
 
-	it('casts again after something else played on the receiver', async () => {
-		const { out, events, calls, set } = receiver();
+	it('sends again after something else played on the target', async () => {
+		const { out, events, calls, set } = target();
 		out.load(item('song'), 0, true);
 		await Promise.resolve();
 		await out.sync();
@@ -246,7 +246,7 @@ describe('cast output', () => {
 		expect(events.paused).toHaveBeenCalledOnce();
 		out.play();
 		await Promise.resolve();
-		expect(calls).toEqual(['cast song', 'cast song']);
+		expect(calls).toEqual(['send song', 'send song']);
 		out.destroy();
 	});
 });

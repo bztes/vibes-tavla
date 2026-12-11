@@ -1,5 +1,5 @@
 /**
- * The tablet's audio: one source has the sound at a time (one stops when another starts), and it plays on one output for the whole tablet, this tablet or a receiver.
+ * The tablet's audio: one source has the sound at a time (one stops when another starts), and it plays on one output for the whole tablet, this tablet or a target of the output service.
  * Picking another output moves what plays there, on where it was.
  *
  * A source hands over an item with `play` and is told what happens to it (`AudioSource`); everything
@@ -9,9 +9,9 @@ import { browser } from '$app/env';
 import { untrack } from 'svelte';
 import { notifier, type ToastHandle } from '#lib/notifications.svelte.js';
 import { screen } from '#lib/screen.svelte.js';
-import { sameTarget, type CastTarget } from '#lib/services/cast/index.js';
-import { CastOutput } from './cast-output';
+import { audioOutput, sameTarget, type OutputTarget } from '#lib/services/output/index.js';
 import { LocalOutput } from './local-output';
+import { RemoteOutput } from './remote-output';
 import type { AudioItem, AudioSource, Output, OutputEvents } from './types';
 
 export type { AudioItem, AudioSource } from './types';
@@ -24,13 +24,15 @@ const OLD_VOLUME_KEY = 'music-volume';
 
 export interface AudioDeps {
 	storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-	createOutput(target: CastTarget | null, events: OutputEvents, volume: number): Output;
+	createOutput(target: OutputTarget | null, events: OutputEvents, volume: number): Output;
 }
 
 const defaults: AudioDeps = {
 	storage: globalThis.localStorage,
 	createOutput: (target, events, volume) =>
-		target ? new CastOutput(target, events) : new LocalOutput(events, volume)
+		target
+			? (audioOutput(target, events, volume) ?? new RemoteOutput(target, events))
+			: new LocalOutput(events, volume)
 };
 
 const clamp = (v: number) => Math.round(Math.min(100, Math.max(0, v)));
@@ -41,7 +43,7 @@ export class AudioManager {
 	/** what it plays */
 	item = $state.raw<AudioItem | null>(null);
 	/** where it plays; null: this tablet */
-	output = $state.raw<CastTarget | null>(null);
+	output = $state.raw<OutputTarget | null>(null);
 	playing = $state(false);
 	/** waiting for sound since it was told to play */
 	#waiting = $state(false);
@@ -51,10 +53,10 @@ export class AudioManager {
 	duration = $state(0);
 	/** the tablet's volume, 0–100 */
 	tabletVolume = $state(100);
-	/** the receiver's volume, 0–100, as it last told; undefined: it has none or did not tell yet */
-	receiverVolume = $state<number | undefined>(undefined);
-	/** the volume of where it plays; undefined: a receiver without volume control */
-	volume = $derived(this.output ? this.receiverVolume : this.tabletVolume);
+	/** the target's volume, 0–100, as it last told; undefined: it has none or did not tell yet */
+	targetVolume = $state<number | undefined>(undefined);
+	/** the volume of where it plays; undefined: a target without volume control */
+	volume = $derived(this.output ? this.targetVolume : this.tabletVolume);
 
 	#time = $state(0);
 	/** where the item is, s; stands still while the screen is off */
@@ -74,7 +76,9 @@ export class AudioManager {
 		const v = Number(s?.getItem(VOLUME_KEY) ?? s?.getItem(OLD_VOLUME_KEY) ?? 100);
 		this.tabletVolume = Number.isFinite(v) ? clamp(v) : 100;
 		try {
-			this.output = JSON.parse(s?.getItem(OUTPUT_KEY) ?? 'null') as CastTarget | null;
+			const t = JSON.parse(s?.getItem(OUTPUT_KEY) ?? 'null') as OutputTarget | null;
+			// one kept before targets had an id: back to this tablet
+			this.output = t?.id ? t : null;
 		} catch {
 			this.output = null;
 		}
@@ -148,10 +152,10 @@ export class AudioManager {
 		this.#current().seek(seconds);
 	}
 
-	/** Sets the volume of where it plays; `commit`: let go, so a receiver is told now. */
+	/** Sets the volume of where it plays; `commit`: let go, so a target is told now. */
 	setVolume(percent: number, commit = true) {
 		const v = clamp(percent);
-		if (this.output) this.receiverVolume = v;
+		if (this.output) this.targetVolume = v;
 		else {
 			this.tabletVolume = v;
 			if (commit) this.#deps.storage?.setItem(VOLUME_KEY, String(v));
@@ -159,15 +163,15 @@ export class AudioManager {
 		this.#out?.setVolume(v, commit);
 	}
 
-	/** Moves the sound to a receiver, or back to this tablet (null), on where it was. */
-	playOn(target: CastTarget | null) {
+	/** Moves the sound to a target, or back to this tablet (null), on where it was. */
+	playOn(target: OutputTarget | null) {
 		if (sameTarget(this.output, target)) return;
 		const item = this.item;
 		const at = this.#position();
 		this.#out?.destroy();
 		this.#out = undefined;
 		this.output = target;
-		this.receiverVolume = undefined;
+		this.targetVolume = undefined;
 		if (target) this.#deps.storage?.setItem(OUTPUT_KEY, JSON.stringify(target));
 		else this.#deps.storage?.removeItem(OUTPUT_KEY);
 		if (!item) return;
@@ -226,7 +230,7 @@ export class AudioManager {
 				this.source?.progress?.(t);
 			}),
 			duration: on((d: number) => (this.duration = d)),
-			volume: on((v: number | undefined) => (this.receiverVolume = v)),
+			volume: on((v: number | undefined) => (this.targetVolume = v)),
 			ended: on(() => {
 				halt();
 				this.source?.ended?.();
@@ -251,7 +255,7 @@ export class AudioManager {
 				const target = this.output;
 				if (!target) return;
 				notifier(target.connection).error(`Could not play on ${target.name}`, e, {
-					key: 'cast',
+					key: 'output',
 					action: {
 						label: 'Play here',
 						run: () => {

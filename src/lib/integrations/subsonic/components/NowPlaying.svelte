@@ -13,8 +13,8 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import { clock, player } from '../player.svelte';
 	import Cover from './Cover.svelte';
-	import CastButton from '#lib/services/cast/CastButton.svelte';
-	import type { CastTarget } from '#lib/services/cast/index.js';
+	import OutputButton from '#lib/services/output/OutputButton.svelte';
+	import type { OutputTarget } from '#lib/services/output/index.js';
 	import { audio } from '#lib/audio/audio.svelte.js';
 
 	interface Props {
@@ -106,9 +106,10 @@
 			<Button variant="ghost" size="icon" aria-label="Playing queue" onclick={onqueue}>
 				<ListMusic />
 			</Button>
-			<CastButton
+			<OutputButton
+				kind="audio"
 				target={audio.output}
-				onpick={(target: CastTarget | null) => audio.playOn(target)}
+				onpick={(target: OutputTarget | null) => audio.playOn(target)}
 			/>
 		</div>
 

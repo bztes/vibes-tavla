@@ -5,12 +5,12 @@ import { service } from '#lib/server/integrations/http.js';
 import { text } from '#lib/server/validation.js';
 import { SettingsBase, ownSettings, setSettings } from '#lib/services/settings/settings.server.js';
 import {
-	cast,
 	checkReceivers,
 	control,
 	findReceivers,
 	forgetReceivers,
 	receivers,
+	send,
 	status,
 	type DlnaConfig
 } from './index.server';
@@ -29,7 +29,7 @@ export const getReceiverStatus = query(v.object(Target), ({ connection, receiver
 const item = v.pipe(v.string(), v.nonEmpty(), v.maxLength(500));
 const kind = v.pipe(v.string(), v.regex(/^[a-z-]+$/));
 
-export const castToReceiver = command(
+export const sendToReceiver = command(
 	v.object({
 		...Target,
 		media: v.object({
@@ -50,7 +50,7 @@ export const castToReceiver = command(
 		})
 	}),
 	async ({ connection, receiver, media }) => {
-		await service(() => cast(connection, receiver, media));
+		await service(() => send(connection, receiver, media));
 		void getReceiverStatus({ connection, receiver }).refresh();
 	}
 );
