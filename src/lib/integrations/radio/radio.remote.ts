@@ -5,11 +5,14 @@ import {
 	checkRadioConnection,
 	favourites,
 	played,
+	countries,
+	pinRegion,
+	pinnedRegions,
 	popular,
 	removeFavourite,
 	search
 } from './index.server';
-import type { RadioConfig } from './types';
+import { COUNTRY } from './types';
 import { SettingsBase, ownSettings, setSettings } from '#lib/services/settings/settings.server.js';
 import { requireAdmin } from '#lib/server/auth.js';
 import { service } from '#lib/server/integrations/http.js';
@@ -18,7 +21,17 @@ import { service } from '#lib/server/integrations/http.js';
 
 const id = v.pipe(v.string(), v.maxLength(100));
 
-export const getPopular = query(id, (connection) => service(() => popular(connection)));
+const code = v.pipe(v.string(), v.toUpperCase(), v.regex(COUNTRY));
+
+/** ISO 3166-1 code; '' for the whole world */
+const country = v.union([v.literal(''), code]);
+
+export const getPopular = query(v.object({ connection: id, country }), (p) =>
+	service(() => popular(p.connection, p.country))
+);
+
+/** The countries the directory has stations of. */
+export const getCountries = query(id, (connection) => service(() => countries(connection)));
 
 export const searchStations = query(
 	v.object({ connection: id, query: v.pipe(v.string(), v.trim(), v.maxLength(100)) }),
@@ -47,38 +60,38 @@ export const stationPlayed = command(Pick, ({ connection, station }) =>
 	played(connection, station)
 );
 
+/** The countries pinned for the popular stations, shared by every tablet. */
+export const getRegions = query(id, (connection) => pinnedRegions(connection));
+
+export const pin = command(
+	v.object({ connection: id, country: code, on: v.boolean() }),
+	async ({ connection, country, on }) => {
+		await service(() => pinRegion(connection, country, on));
+		await getRegions(connection)
+			.refresh()
+			.catch(() => {});
+	}
+);
+
 // ---- settings ----
 
 export const getRadioSettings = query(v.string(), async (id) => {
-	const { name, icon, config } = await ownSettings<Partial<RadioConfig>>(id, 'radio');
-	return { name, icon, country: config.country ?? '' };
+	const { name, icon } = await ownSettings(id, 'radio');
+	return { name, icon };
 });
 
-const Settings = v.object({
-	...SettingsBase,
-	country: v.pipe(
-		v.string(),
-		v.trim(),
-		v.toUpperCase(),
-		v.regex(/^([A-Z]{2})?$/, 'A country is a code of two letters, e.g. DE or US')
-	)
-});
+const Settings = v.object(SettingsBase);
 
-const configOf = ({ country }: v.InferOutput<typeof Settings>): RadioConfig => ({ country });
-
-/** Tries the settings without saving them. */
-export const checkRadioSettings = command(Settings, async (s) => {
+/** Tries the directory without saving the settings. */
+export const checkRadioSettings = command(async () => {
 	requireAdmin();
-	return service(() => checkRadioConnection(configOf(s)));
+	return service(checkRadioConnection);
 });
 
 /** Adds a radio (no id) or changes one; resolves with its id. */
 export const saveRadioSettings = command(Settings, async (s) => {
 	requireAdmin();
-	const id = await setSettings('radio', { ...s, config: configOf(s) });
-	if (s.id) {
-		void getRadioSettings(s.id).refresh();
-		void getPopular(s.id).refresh();
-	}
+	const id = await setSettings('radio', { ...s, config: {} });
+	if (s.id) void getRadioSettings(s.id).refresh();
 	return id;
 });

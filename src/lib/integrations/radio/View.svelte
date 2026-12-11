@@ -8,26 +8,31 @@
 	import { notifier } from '#lib/notifications.svelte.js';
 	import { refreshOn } from '#lib/server-events.js';
 	import type { ConnectionInfo } from '../types';
-	import { favourite, getFavourites } from './radio.remote';
+	import { favourite, getFavourites, getRegions, pin } from './radio.remote';
 	import { player } from './player.svelte';
-	import type { Station } from './types';
+	import { regionsTopic, type Station } from './types';
 	import Favourites from './components/Favourites.svelte';
 	import Popular from './components/Popular.svelte';
+	import Regions from './components/Regions.svelte';
 	import Results from './components/Results.svelte';
 	import NowPlaying from './components/NowPlaying.svelte';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
-	type Tab = 'favourites' | 'popular';
+	type Tab = 'favourites' | 'popular' | 'regions';
 	const tabs: { value: Tab; label: string }[] = [
 		{ value: 'favourites', label: 'Favourites' },
-		{ value: 'popular', label: 'Popular' }
+		{ value: 'popular', label: 'Popular' },
+		{ value: 'regions', label: 'Regions' }
 	];
 
-	// another tablet changed the favourites
+	// another tablet changed the favourites or the pinned regions
 	$effect(() =>
 		refreshOn(connection.id, () => getFavourites(connection.id), `radio:${connection.id}`)
 	);
+	$effect(() => refreshOn(regionsTopic(connection.id), () => getRegions(connection.id)));
+	const regionsQuery = $derived(getRegions(connection.id));
+	const pinned = $derived(regionsQuery.current ?? []);
 
 	// the query is held by itself, so it stays the one a refresh updates
 	const favouritesQuery = $derived(getFavourites(connection.id));
@@ -38,7 +43,8 @@
 	let picked = $state<Tab | null>(null);
 	const tab = $derived(picked ?? (loaded && !loaded.length ? 'popular' : 'favourites'));
 	let query = $state('');
-	const searching = $derived(query.trim().length >= 2);
+	// under Regions the field filters the countries
+	const searching = $derived(tab !== 'regions' && query.trim().length >= 2);
 
 	const notify = $derived(notifier(connection));
 
@@ -47,6 +53,14 @@
 			await favourite({ connection: connection.id, station: station.id, on });
 		} catch (e) {
 			notify.error(on ? 'Could not add the favourite' : 'Could not remove the favourite', e);
+		}
+	}
+
+	async function onpin(country: string, on: boolean) {
+		try {
+			await pin({ connection: connection.id, country, on });
+		} catch (e) {
+			notify.error(on ? 'Could not pin the country' : 'Could not unpin the country', e);
 		}
 	}
 </script>
@@ -71,7 +85,11 @@
 						picked = t;
 					}}
 				/>
-				<SearchField class="sm:w-72" placeholder="Search stations or genres" bind:value={query} />
+				<SearchField
+					class="sm:w-72"
+					placeholder={tab === 'regions' ? 'Search countries' : 'Search stations or genres'}
+					bind:value={query}
+				/>
 			</header>
 
 			<ViewState name={connection.name}>
@@ -84,8 +102,16 @@
 						{onfavourite}
 						onbrowse={() => (picked = 'popular')}
 					/>
+				{:else if tab === 'regions'}
+					<Regions connection={connection.id} {pinned} {query} {onpin} />
 				{:else}
-					<Popular connection={connection.id} {favourites} {onfavourite} />
+					<Popular
+						connection={connection.id}
+						{pinned}
+						{favourites}
+						{onfavourite}
+						onregions={() => (picked = 'regions')}
+					/>
 				{/if}
 			</ViewState>
 		</div>

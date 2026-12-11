@@ -2,8 +2,6 @@
 	import { untrack } from 'svelte';
 	import type { SettingsProps } from '#lib/services/settings/index.js';
 	import { getRadioSettings, saveRadioSettings, checkRadioSettings } from './radio.remote';
-	import Field from '#lib/components/ui/Field.svelte';
-	import Input from '#lib/components/ui/Input.svelte';
 	import SettingsForm from '#lib/services/settings/SettingsForm.svelte';
 	import type { Status } from '#lib/services/settings/types.js';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -14,16 +12,10 @@
 	// a new form is mounted for each connection, so `id` is read once
 	const stored = await untrack(() => (id ? getRadioSettings(id) : undefined));
 
-	/** the tablet's own country, as a first guess */
-	const here = new Intl.Locale(globalThis.navigator?.language ?? 'en').maximize().region ?? '';
-
 	let s = $state({
 		name: stored?.name ?? 'Radio',
-		icon: stored?.icon ?? 'radio',
-		country: stored ? stored.country : here
+		icon: stored?.icon ?? 'radio'
 	});
-
-	const settings = () => ({ id, ...s });
 
 	let status = $state<Status | null>(null);
 	let checking = $state(false);
@@ -33,7 +25,7 @@
 		checking = true;
 		status = null;
 		try {
-			status = { ok: true, text: await checkRadioSettings(settings()) };
+			status = { ok: true, text: await checkRadioSettings() };
 		} catch (e) {
 			status = { ok: false, text: errorMessage(e) };
 		} finally {
@@ -42,26 +34,15 @@
 	}
 
 	async function save() {
-		await saveRadioSettings(settings());
+		await saveRadioSettings({ id, ...s });
 		onsaved(s.name);
 	}
 </script>
 
 <SettingsForm bind:name={s.name} bind:icon={s.icon} bind:status {save} isNew={!id} {onback}>
-	<Field
-		label="Country"
-		for="int-country"
-		hint="Two letters (DE, US, GB …) for the popular stations of a country; empty for the whole world. Stations come from radio-browser.info."
-	>
-		<Input
-			id="int-country"
-			autocomplete="off"
-			maxlength={2}
-			class="uppercase"
-			placeholder="DE"
-			bind:value={s.country}
-		/>
-	</Field>
+	<p class="text-sm text-muted">
+		Stations come from radio-browser.info. Each tablet picks the country of its popular stations.
+	</p>
 	{#snippet actions()}
 		<Button variant="outline" onclick={checkConnection} loading={checking} disabled={checking}>
 			Check connection

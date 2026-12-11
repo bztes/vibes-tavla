@@ -5,16 +5,18 @@
  */
 import { getSettings } from '#lib/services/settings/settings.server.js';
 import { mediaService } from '#lib/services/media/index.server.js';
-import {
-	cachedState,
-	readState,
-	updateState,
-	type Cached
-} from '#lib/server/integrations/state.js';
+import { readState, updateState } from '#lib/server/integrations/state.js';
 import { ServiceError, fetchService } from '#lib/server/integrations/http.js';
 import { publish } from '#lib/server/events.js';
 import { error } from '@sveltejs/kit';
-import { MAX_FAVOURITES, type RadioConfig, type RadioState, type Station } from './types';
+import {
+	COUNTRY,
+	MAX_FAVOURITES,
+	MAX_REGIONS,
+	regionsTopic,
+	type RadioState,
+	type Station
+} from './types';
 
 /** Every server of the directory, by DNS; any of them answers. */
 const API = 'https://all.api.radio-browser.info';
@@ -101,21 +103,55 @@ async function lookup(id: string): Promise<Entry | undefined> {
 	return Array.isArray(raw) && raw[0] ? entry(raw[0] as Raw) : undefined;
 }
 
-const configOf = async (id: string) =>
-	(await getSettings<Partial<RadioConfig>>(id, 'radio')).config;
+/** What the directory told lately, shared by all connections; kept a few hours. */
+const remembered = new Map<string, { at: number; data: Promise<unknown> }>();
+const FRESH = 6 * 3600_000;
 
-/** The stations most listened to now, in the connection's country; fetched a few times a day. */
-export async function popular(id: string) {
-	const country = (await configOf(id)).country ?? '';
-	return cachedState<Station[], RadioState & { cache: Cached<Station[]> }>(
-		id,
-		`popular:${country}`,
-		{ fresh: 6 * 3600_000, stale: 7 * 24 * 3600_000 },
-		async () => ({ data: await stations(country ? { countrycode: country } : {}) })
-	);
+function remember<T>(key: string, fetch: () => Promise<T>): Promise<T> {
+	const hit = remembered.get(key);
+	if (hit && Date.now() - hit.at < FRESH) return hit.data as Promise<T>;
+	// failed: asked anew next time; until the directory answers, the stale one is used
+	const data = fetch().catch((e) => {
+		if (!hit) {
+			remembered.delete(key);
+			throw e;
+		}
+		remembered.set(key, hit);
+		return hit.data as Promise<T>;
+	});
+	remembered.set(key, { at: Date.now(), data });
+	return data;
 }
 
-/** Stations by name or genre: the names first. */
+/** The stations most listened to now, in `country` ('' for the whole world). */
+export async function popular(id: string, country: string) {
+	await getSettings(id, 'radio');
+	return remember(`popular:${country}`, () => stations(country ? { countrycode: country } : {}));
+}
+
+/** A country the directory has stations of. */
+export interface Country {
+	/** ISO 3166-1 code, e.g. `DE` */
+	code: string;
+	stations: number;
+}
+
+/** The countries of the directory; some are there under several names, so they are merged. */
+export async function countries(id: string) {
+	await getSettings(id, 'radio');
+	return remember('countries', async () => {
+		const raw = await call('/json/countries', { hidebroken: true });
+		const byCode = new Map<string, number>();
+		for (const r of Array.isArray(raw) ? (raw as Raw[]) : []) {
+			const code = str(r.iso_3166_1)?.toUpperCase() ?? '';
+			const count = Number(r.stationcount) || 0;
+			if (COUNTRY.test(code) && count > 0) byCode.set(code, (byCode.get(code) ?? 0) + count);
+		}
+		return [...byCode].map(([code, stations]): Country => ({ code, stations }));
+	});
+}
+
+/** Stations by name or genre, of every country: the names first. */
 export async function search(id: string, query: string) {
 	await getSettings(id, 'radio');
 	const [byName, byTag] = await Promise.all([
@@ -161,16 +197,32 @@ export async function addFavourite(id: string, station: string) {
 export const removeFavourite = (id: string, station: string) =>
 	changeFavourites(id, (list) => list.filter((s) => s.id !== station));
 
+// ---- pinned regions ----
+
+/** The countries whose popular stations every tablet offers. */
+export async function pinnedRegions(id: string) {
+	await getSettings(id, 'radio');
+	return (await readState<RadioState>(id)).regions ?? [];
+}
+
+/** Pins a country or unpins it, and tells the tablets. */
+export async function pinRegion(id: string, country: string, on: boolean) {
+	await getSettings(id, 'radio');
+	await updateState<RadioState>(id, (s) => {
+		const list = (s.regions ?? []).filter((c) => c !== country);
+		if (on && list.length >= MAX_REGIONS) error(400, `At most ${MAX_REGIONS} regions`);
+		s.regions = on ? [...list, country] : list;
+	});
+	publish(regionsTopic(id));
+}
+
 // ---- settings ----
 
-/** The settings' "Check connection" button: asks the directory with settings not saved yet. */
-export async function checkRadioConnection({ country }: RadioConfig) {
-	const found = await stations({ ...(country ? { countrycode: country } : {}), limit: 1 });
-	if (!found.length) throw new ServiceError(`The directory has no stations for ${country}`, 400);
-	const where = country
-		? new Intl.DisplayNames('en', { type: 'region' }).of(country)
-		: 'the whole world';
-	return `Connected to radio-browser.info: popular stations of ${where}`;
+/** The settings' "Check connection" button: whether the directory answers. */
+export async function checkRadioConnection() {
+	const found = await stations({ limit: 1 });
+	if (!found.length) throw new ServiceError('The directory sent no stations');
+	return 'Connected to radio-browser.info';
 }
 
 /** Logos the tablet shows; SVG could run scripts when opened by itself, so it is left out. */

@@ -14,17 +14,15 @@ export interface Station {
 	logo: boolean;
 }
 
-export interface RadioConfig {
-	/** ISO 3166-1 code of the country whose stations are "popular"; empty: the whole world */
-	country: string;
-}
-
 /** What a radio connection shares between the tablets. */
 export interface RadioState {
 	favourites: Station[];
+	/** the countries pinned for the popular stations, ISO 3166-1 codes */
+	regions: string[];
 }
 
 export const MAX_FAVOURITES = 60;
+export const MAX_REGIONS = 30;
 
 /** The stream and logo go through the dashboard: many stations send http only, the dashboard may run on https. */
 export const streamUrl = (connection: string, station: string) =>
@@ -35,16 +33,27 @@ export const logoUrl = (connection: string, station: Station) =>
 		? `/media/${encodeURIComponent(connection)}/logo/${encodeURIComponent(station.id)}`
 		: undefined;
 
+/** An ISO 3166-1 country code, e.g. `DE`. */
+export const COUNTRY = /^[A-Z]{2}$/;
+
+let regionNames: Intl.DisplayNames | undefined;
+
+/** A country's name in the tablet's language, e.g. "Germany" for `DE`. */
+export function countryName(code: string) {
+	try {
+		regionNames ??= new Intl.DisplayNames(undefined, { type: 'region' });
+		return regionNames.of(code) ?? code;
+	} catch {
+		return code;
+	}
+}
+
+/** The topic on which a radio connection tells of its pinned regions. */
+export const regionsTopic = (connection: string) => `radio:regions:${connection}`;
+
 /** "Germany · MP3 128 kbit/s"; the country's name in the tablet's language. */
 export function describe(station: Station) {
-	let country: string | undefined;
-	try {
-		country = station.country
-			? new Intl.DisplayNames(undefined, { type: 'region' }).of(station.country)
-			: undefined;
-	} catch {
-		country = station.country;
-	}
+	const country = station.country ? countryName(station.country) : undefined;
 	const quality = [station.codec, station.bitrate ? `${station.bitrate} kbit/s` : '']
 		.filter(Boolean)
 		.join(' ');
