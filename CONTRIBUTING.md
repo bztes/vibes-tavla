@@ -67,6 +67,7 @@ Docker does not cache-bust on new secrets: build once without cache after adding
 - [src/lib/server/](src/lib/server/): sessions (`login.ts`, `auth.ts`), devices and their per-user settings (`device.ts`), two-factor login (`totp.ts`)
 - [src/lib/integrations/](src/lib/integrations/): one folder per integration: `index.ts` registers it (`Settings`, `View`, `Tile` …), `<integration>.remote.ts` serves its data and settings, `index.server.ts` its media
 - [src/lib/server/integrations/](src/lib/server/integrations/): what the integrations share on the server: HTTP helpers, `state.ts` for their stored data
+- [src/lib/audio/](src/lib/audio/): the tablet's audio: one source at a time, played on this tablet or a receiver (cast service)
 - [src/lib/remote/](src/lib/remote/): remote functions (`query` / `form` / `command`) that are not an integration's
 - [src/routes/media/](src/routes/media/): media proxy (range requests, credentials stay on the server)
 - [src/lib/components/dash/](src/lib/components/dash/): home and ambient screen, PIN screen

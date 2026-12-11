@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { ConnectionInfo } from '../types';
 	import HomeTile from '#lib/services/tile/HomeTile.svelte';
+	import { audio } from '#lib/audio/audio.svelte.js';
 	import { player } from './player.svelte';
 	import { describe } from './types';
 
@@ -13,7 +14,7 @@
 <HomeTile {connection}>
 	{#if station}
 		<span class="text-xs font-semibold tracking-wider text-muted uppercase">
-			{player.playing ? (player.receiver ? `On ${player.receiver.name}` : 'On air') : 'Paused'}
+			{player.playing ? (audio.output ? `On ${audio.output.name}` : 'On air') : 'Paused'}
 		</span>
 		<span class="truncate text-lg font-semibold">{station.name}</span>
 		<span class="truncate text-sm text-muted">{describe(station)}</span>

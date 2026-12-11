@@ -1,54 +1,32 @@
 /**
- * The radio of this tablet. One `<audio>` (its Resident, in the dashboard layout) plays it, so the
- * station keeps playing while another view is open. A live stream has no position: pausing stops
- * it, and playing again tunes in anew.
+ * The radio of this tablet: the station tuned in. The audio manager plays it, on this tablet or a
+ * receiver, so it keeps playing while another view is open. A live stream has no position: pausing
+ * stops it, and playing again tunes in anew.
  */
 import { stationPlayed } from './radio.remote';
+import { audio, type AudioItem, type AudioSource } from '#lib/audio/audio.svelte.js';
 import { notifier } from '#lib/notifications.svelte.js';
-import {
-	castStatus,
-	castTo,
-	controlCast,
-	isCasting,
-	sameTarget,
-	type CastAction,
-	type CastMedia,
-	type CastTarget
-} from '#lib/services/cast/index.js';
+import { listConnections } from '#lib/remote/connections.remote.js';
 import { describe, logoUrl, streamUrl, type Station } from './types';
 
-/** where the tablet's volume is kept between visits */
-const VOLUME_KEY = 'radio-volume';
+/** A stream that broke off is tuned in again, this often in a row before giving up. */
+const MAX_RETRIES = 3;
+const RETRY_MS = 2000;
 
-function savedVolume() {
-	const v = Number(globalThis.localStorage?.getItem(VOLUME_KEY) ?? 100);
-	return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 100;
-}
-
-class RadioPlayer {
+class RadioPlayer implements AudioSource {
 	connection = $state<string | null>(null);
 	station = $state<Station | null>(null);
-	playing = $state(false);
+	playing = $derived(audio.has(this) && audio.playing);
 	/** tuning in: playing, but no sound yet */
-	loading = $state(false);
-	/** the receiver it plays on; null: this tablet */
-	receiver = $state<CastTarget | null>(null);
-	/** the tablet's volume, 0–100 */
-	tabletVolume = $state(savedVolume());
-	/** the receiver's volume, 0–100, as it last told; undefined: it has none or did not tell yet */
-	receiverVolume = $state<number | undefined>(undefined);
-	/** the volume of where it plays; undefined: a receiver without volume control */
-	volume = $derived(this.receiver ? this.receiverVolume : this.tabletVolume);
+	loading = $derived(audio.has(this) && audio.loading);
 
-	/** what the tablet's audio element plays: nothing while paused or a receiver plays */
-	src = $derived(
-		this.connection && this.station && this.playing && !this.receiver
-			? streamUrl(this.connection, this.station.id)
-			: undefined
-	);
-	logo = $derived(
-		this.connection && this.station ? logoUrl(this.connection, this.station) : undefined
-	);
+	/** the connection it plays from, to name it in toasts */
+	get owner() {
+		const own = listConnections().current?.find((c) => c.id === this.connection);
+		return own ?? { id: 'radio', name: 'Radio', icon: 'radio' };
+	}
+
+	#retries = 0;
 
 	/** Whether `station` of `connection` is the one tuned in. */
 	isOn(connection: string, station: string) {
@@ -59,108 +37,56 @@ class RadioPlayer {
 		if (this.isOn(connection, station.id) && this.playing) return;
 		this.connection = connection;
 		this.station = station;
-		this.playing = true;
-		this.loading = !this.receiver;
-		this.#heard = false;
-		if (this.receiver) void this.#cast();
+		this.#retries = 0;
+		audio.play(this, this.#item(connection, station));
 		void stationPlayed({ connection, station: station.id }).catch(() => {});
 	}
 
 	toggle() {
-		if (!this.station) return;
-		this.playing = !this.playing;
-		this.loading = this.playing && !this.receiver;
-		if (!this.receiver) return;
-		if (this.playing) void this.#cast();
-		else this.#control({ do: 'stop' });
+		if (!this.station || !this.connection) return;
+		if (audio.has(this)) audio.toggle();
+		else audio.play(this, this.#item(this.connection, this.station));
 	}
 
 	stop() {
-		this.#control({ do: 'stop' });
-		this.playing = false;
-		this.loading = false;
+		audio.stop(this);
 		this.station = null;
 		this.connection = null;
 	}
 
-	/** Sets the volume of where it plays; `commit`: let go, so a receiver is told now. */
-	setVolume(percent: number, commit = true) {
-		const v = Math.round(Math.min(100, Math.max(0, percent)));
-		if (this.receiver) {
-			this.receiverVolume = v;
-			if (commit) this.#control({ do: 'volume', percent: v });
-			return;
-		}
-		this.tabletVolume = v;
-		if (commit) globalThis.localStorage?.setItem(VOLUME_KEY, String(v));
-	}
-
-	// ---- on a receiver ----
-
-	/** the receiver played the station: when it stops now, someone stopped it */
-	#heard = false;
-
-	/** Moves the station to a receiver, or back to this tablet (null). */
-	playOn(receiver: CastTarget | null) {
-		if (sameTarget(this.receiver, receiver)) return;
-		this.#control({ do: 'stop' });
-		this.receiver = receiver;
-		this.receiverVolume = undefined;
-		this.#heard = false;
-		this.loading = this.playing && !receiver;
-		if (receiver && this.playing) void this.#cast();
-	}
-
-	#media(): CastMedia | undefined {
-		const station = this.station;
-		if (!station || !this.connection) return;
+	#item(connection: string, station: Station): AudioItem {
+		const artist = describe(station) || undefined;
 		return {
-			connection: this.connection,
-			kind: 'stream',
-			item: station.id,
-			title: station.name,
-			artist: describe(station) || undefined,
-			cover: station.logo ? { kind: 'logo', item: station.id } : undefined
+			url: streamUrl(connection, station.id),
+			media: {
+				connection,
+				kind: 'stream',
+				item: station.id,
+				title: station.name,
+				artist,
+				cover: station.logo ? { kind: 'logo', item: station.id } : undefined
+			},
+			live: true,
+			artwork: logoUrl(connection, station)
 		};
 	}
 
-	async #cast() {
-		const receiver = this.receiver;
-		const media = this.#media();
-		if (!receiver || !media) return;
-		try {
-			await castTo(receiver, media);
-		} catch (e) {
-			if (this.receiver !== receiver) return;
-			this.playing = false;
-			notifier(receiver.connection).error(`Could not play on ${receiver.name}`, e, { key: 'cast' });
-		}
+	// ---- told by the audio manager ----
+
+	started() {
+		this.#retries = 0;
 	}
 
-	#control(action: CastAction) {
-		if (this.receiver) void controlCast(this.receiver, action);
-	}
-
-	/** Follows the receiver: stops made with its remote, or something else played on it. */
-	async sync() {
-		const receiver = this.receiver;
-		const station = this.station;
-		if (!receiver || !station) return;
-		const s = await castStatus(receiver).catch(() => undefined);
-		// something changed while asking
-		if (!s || this.receiver !== receiver || this.station !== station) return;
-		this.receiverVolume = s.volume;
-		if (!isCasting(s, this.connection, station.id)) {
-			if (this.#heard) this.playing = false;
-			return;
-		}
-		if (s.state === 'playing') {
-			this.#heard = true;
-			this.playing = true;
-		} else if ((s.state === 'paused' || s.state === 'stopped') && this.#heard) {
-			this.#heard = false;
-			this.playing = false;
-		}
+	/** The stream failed or broke off: tune in again a few times, then give up. */
+	failed() {
+		if (this.#retries++ < MAX_RETRIES) return audio.retry(RETRY_MS);
+		this.#retries = 0;
+		audio.pause();
+		notifier(this.owner).error(
+			`${this.station?.name ?? 'The station'} cannot be played`,
+			'The station did not answer or sent nothing to play. Try again later or pick another one.',
+			{ key: 'playback', duration: 0, action: { label: 'Retry', run: () => this.toggle() } }
+		);
 	}
 }
 

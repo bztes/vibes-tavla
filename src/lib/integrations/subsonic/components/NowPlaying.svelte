@@ -15,6 +15,7 @@
 	import Cover from './Cover.svelte';
 	import CastButton from '#lib/services/cast/CastButton.svelte';
 	import type { CastTarget } from '#lib/services/cast/index.js';
+	import { audio } from '#lib/audio/audio.svelte.js';
 
 	interface Props {
 		onqueue: () => void;
@@ -25,10 +26,10 @@
 	let { onqueue, onalbum }: Props = $props();
 
 	const song = $derived(player.current!);
-	const total = $derived(player.duration || song?.duration || 0);
+	const total = $derived(player.duration);
 	const fill = $derived(total ? (player.time / total) * 100 : 0);
 
-	const VolumeIcon = $derived(!player.volume ? VolumeX : player.volume < 50 ? Volume1 : Volume2);
+	const VolumeIcon = $derived(!audio.volume ? VolumeX : audio.volume < 50 ? Volume1 : Volume2);
 
 	/** Opens the popover above its button, kept on the screen. */
 	function placeVolume(e: ToggleEvent & { currentTarget: HTMLDivElement }) {
@@ -48,10 +49,10 @@
 	/** the volume before muting, to go back to */
 	let unmuted = 50;
 	function toggleMute() {
-		if (player.volume) {
-			unmuted = player.volume;
-			player.setVolume(0);
-		} else player.setVolume(unmuted);
+		if (audio.volume) {
+			unmuted = audio.volume;
+			audio.setVolume(0);
+		} else audio.setVolume(unmuted);
 	}
 </script>
 
@@ -74,8 +75,8 @@
 			<span class="min-w-0">
 				<span class="block truncate font-semibold">{song.title}</span>
 				<span class="block truncate text-sm text-muted">
-					{song.artist}{#if player.receiver}&ensp;·&ensp;<span class="text-primary">
-							on {player.receiver.name}
+					{song.artist}{#if audio.output}&ensp;·&ensp;<span class="text-primary">
+							on {audio.output.name}
 						</span>{/if}
 				</span>
 			</span>
@@ -106,8 +107,8 @@
 				<ListMusic />
 			</Button>
 			<CastButton
-				target={player.receiver}
-				onpick={(receiver: CastTarget | null) => player.playOn(receiver)}
+				target={audio.output}
+				onpick={(target: CastTarget | null) => audio.playOn(target)}
 			/>
 		</div>
 
@@ -125,7 +126,7 @@
 				onchange={(e) => player.seek(Number(e.currentTarget.value))}
 			/>
 			<span class="w-10">{clock(total)}</span>
-			{#if player.volume !== undefined}
+			{#if audio.volume !== undefined}
 				<Button variant="ghost" size="icon" aria-label="Volume" popovertarget="music-volume">
 					<VolumeIcon />
 				</Button>
@@ -134,7 +135,7 @@
 	</div>
 </div>
 
-{#if player.volume !== undefined}
+{#if audio.volume !== undefined}
 	<div
 		id="music-volume"
 		popover
@@ -145,7 +146,7 @@
 			<Button
 				variant="ghost"
 				size="icon"
-				aria-label={player.volume ? 'Mute' : 'Unmute'}
+				aria-label={audio.volume ? 'Mute' : 'Unmute'}
 				onclick={toggleMute}
 			>
 				<VolumeIcon />
@@ -153,16 +154,16 @@
 			<input
 				type="range"
 				class="seek w-44"
-				style:--fill="{player.volume}%"
+				style:--fill="{audio.volume}%"
 				min="0"
 				max="100"
 				step="1"
-				value={player.volume}
+				value={audio.volume}
 				aria-label="Volume"
-				oninput={(e) => player.setVolume(Number(e.currentTarget.value), false)}
-				onchange={(e) => player.setVolume(Number(e.currentTarget.value))}
+				oninput={(e) => audio.setVolume(Number(e.currentTarget.value), false)}
+				onchange={(e) => audio.setVolume(Number(e.currentTarget.value))}
 			/>
-			<span class="w-10 text-right text-sm text-muted tabular-nums">{player.volume} %</span>
+			<span class="w-10 text-right text-sm text-muted tabular-nums">{audio.volume} %</span>
 		</div>
 	</div>
 {/if}

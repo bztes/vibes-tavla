@@ -20,7 +20,10 @@
 
 	let { target, onpick, class: className }: Props = $props();
 
-	const targets = $derived(await castTargets(await listConnections()));
+	const connections = $derived(await listConnections());
+	// the receivers' queries start before any await of this derived: started after one, they
+	// break the audio manager's state updates until a view has started them first
+	const targets = $derived(await castTargets(connections));
 	/** several connections cast: each receiver says which one it is of */
 	const mixed = $derived(new Set(targets.map((t) => t.connection.id)).size > 1);
 	let open = $state(false);

@@ -8,7 +8,7 @@
 	let { connection }: { connection: ConnectionInfo } = $props();
 
 	const song = $derived(player.connection === connection.id ? player.current : undefined);
-	const total = $derived(player.duration || song?.duration || 0);
+	const total = $derived(song ? player.duration : 0);
 	const fill = $derived(total ? Math.min(100, (player.time / total) * 100) : 0);
 </script>
 

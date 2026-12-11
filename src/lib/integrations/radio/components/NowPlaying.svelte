@@ -14,6 +14,7 @@
 	import Slider from '#lib/components/ui/Slider.svelte';
 	import CastButton from '#lib/services/cast/CastButton.svelte';
 	import type { CastTarget } from '#lib/services/cast/index.js';
+	import { audio } from '#lib/audio/audio.svelte.js';
 	import { player } from '../player.svelte';
 	import { describe, type Station } from '../types';
 	import StationLogo from './StationLogo.svelte';
@@ -27,7 +28,7 @@
 	let { loved, onfavourite }: Props = $props();
 
 	const station = $derived(player.station!);
-	const VolumeIcon = $derived(!player.volume ? VolumeX : player.volume < 50 ? Volume1 : Volume2);
+	const VolumeIcon = $derived(!audio.volume ? VolumeX : audio.volume < 50 ? Volume1 : Volume2);
 
 	/** Opens the popover above its button, kept on the screen. */
 	function placeVolume(e: ToggleEvent & { currentTarget: HTMLDivElement }) {
@@ -60,8 +61,8 @@
 				<span class="block truncate text-sm text-muted">
 					{#if player.loading}Tuning in…{:else}{describe(
 							station
-						)}{/if}{#if player.receiver}&ensp;·&ensp;<span class="text-primary">
-							on {player.receiver.name}
+						)}{/if}{#if audio.output}&ensp;·&ensp;<span class="text-primary">
+							on {audio.output.name}
 						</span>{/if}
 				</span>
 			</span>
@@ -93,10 +94,10 @@
 				<Square />
 			</Button>
 			<CastButton
-				target={player.receiver}
-				onpick={(receiver: CastTarget | null) => player.playOn(receiver)}
+				target={audio.output}
+				onpick={(target: CastTarget | null) => audio.playOn(target)}
 			/>
-			{#if player.volume !== undefined}
+			{#if audio.volume !== undefined}
 				<Button variant="ghost" size="icon" aria-label="Volume" popovertarget="radio-volume">
 					<VolumeIcon />
 				</Button>
@@ -105,7 +106,7 @@
 	</div>
 </div>
 
-{#if player.volume !== undefined}
+{#if audio.volume !== undefined}
 	<div
 		id="radio-volume"
 		popover
@@ -114,9 +115,9 @@
 	>
 		<Slider
 			label="Volume"
-			value={player.volume}
+			value={audio.volume}
 			format={(v: number) => `${v} %`}
-			onchange={(v: number) => player.setVolume(v)}
+			onchange={(v: number) => audio.setVolume(v)}
 		/>
 	</div>
 {/if}
