@@ -4,6 +4,7 @@
 	import type { ConnectionInfo } from '../types';
 	import { screen } from '#lib/screen.svelte.js';
 	import { followCast } from '#lib/services/cast/index.js';
+	import { takeAudio } from '#lib/audio-focus.js';
 	import { player } from './player.svelte';
 
 	/** the Subsonic connections */
@@ -37,8 +38,10 @@
 
 	$effect(() => {
 		if (!player.src) return audio.pause();
-		if (player.playing) audio.play().catch(blocked);
-		else audio.pause();
+		if (player.playing) {
+			takeAudio('subsonic', () => (player.playing = false));
+			audio.play().catch(blocked);
+		} else audio.pause();
 	});
 
 	// on a receiver: follow what it plays, also while the screen is off (the next song has to start)
