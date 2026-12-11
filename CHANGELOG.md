@@ -1,5 +1,11 @@
 # @bztes/vibes-tavla
 
+## 0.9.2
+
+### Patch Changes
+
+- [`90c9e2a`](https://github.com/bztes/vibes-tavla/commit/90c9e2a24a1aadfa6f94657c300107d5b84e391a) Thanks [@bztes](https://github.com/bztes)! - Media requests time out when a server never answers, so the radio no longer hangs.
+
 ## 0.9.1
 
 ### Patch Changes
