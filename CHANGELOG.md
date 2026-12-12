@@ -1,5 +1,11 @@
 # @bztes/vibes-tavla
 
+## 0.9.3
+
+### Patch Changes
+
+- [`9113127`](https://github.com/bztes/vibes-tavla/commit/911312701ff75071cc64b02943bd6208f773a4c6) Thanks [@bztes](https://github.com/bztes)! - Renamed the two-factor credential index to match the other vibes apps.
+
 ## 0.9.2
 
 ### Patch Changes
