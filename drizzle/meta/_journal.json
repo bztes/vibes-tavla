@@ -71,6 +71,13 @@
       "when": 1796810346988,
       "tag": "0009_device_home_after",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797020298953,
+      "tag": "0010_credential_index",
+      "breakpoints": true
     }
   ]
 }

@@ -157,7 +157,7 @@ export const credential = sqliteTable(
 		createdAt: createdAt(),
 		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
 	},
-	(t) => [index('credential_user_type').on(t.userId, t.type)]
+	(t) => [index('credential_user_type_idx').on(t.userId, t.type)]
 );
 
 /** A connection a user sees on a device; without a row it is hidden there. */
