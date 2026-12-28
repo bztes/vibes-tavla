@@ -67,9 +67,11 @@ COPY --from=build /app/drizzle ./drizzle
 COPY --from=android /out/app-release.apk ./tavla.apk
 COPY --from=android /out/output-metadata.json ./output-metadata.json
 
+# SHUTDOWN_TIMEOUT: tablets keep /events open, so close them before `docker stop` kills the server (10 s).
 ENV NODE_ENV=production \
 	HOST=0.0.0.0 \
 	PORT=3000 \
+	SHUTDOWN_TIMEOUT=5 \
 	PROTOCOL_HEADER=x-forwarded-proto \
 	DATA_DIR=/data \
 	APK_PATH=/app/tavla.apk

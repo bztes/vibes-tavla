@@ -42,5 +42,6 @@ export function startWatching() {
 	g.tavlaWatching = true;
 	const run = () => void round().catch((e) => console.warn('watch:', e));
 	run();
-	setInterval(run, EVERY_MS);
+	// unref: the timer alone must not keep the server alive when it is told to stop
+	setInterval(run, EVERY_MS).unref();
 }
