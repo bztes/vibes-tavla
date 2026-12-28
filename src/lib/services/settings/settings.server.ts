@@ -12,6 +12,7 @@ import { connection, userDeviceConnection } from '#lib/server/db/schema.js';
 import { ICON_KEYS } from '#lib/icons.js';
 import { text } from '#lib/server/validation.js';
 import { isUnlocked } from '#lib/server/auth.js';
+import { publish } from '#lib/server/events.js';
 import { setShown, shownOn } from '#lib/server/visibility.js';
 import { connectionsChanged, requireEditable } from '#lib/server/connections.js';
 import { requireUser } from '#lib/server/login.js';
@@ -114,6 +115,8 @@ export async function setSettings<C extends object>(
 			.where(and(eq(connection.id, id), eq(connection.integration, integration)))
 			.returning({ id: connection.id });
 		if (!row) error(404, 'This connection no longer exists');
+		// what the tablets show of the connection may depend on its settings
+		publish(id);
 	} else {
 		const me = requireUser();
 		const [last] = await db.select({ sort: max(connection.sort) }).from(connection);

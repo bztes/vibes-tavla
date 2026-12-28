@@ -43,6 +43,7 @@ const photo = (a: Raw): Photo => ({
 /** Assets per request when all of an album are needed. */
 const ALL_PAGE = 1000;
 
+const ALL_PHOTOS_NAME = 'All photos';
 /** With all photos pinned, at most this many are on the frame, the newest: a library can be huge. */
 const ALL_PHOTOS_MAX = 2000;
 /** The newest photos tell whether some came or went; older ones are looked at this often. */
@@ -116,32 +117,33 @@ export class Immich {
 		});
 	}
 
+	/** An album without its assets. */
+	async album(id: string): Promise<PhotoAlbum> {
+		if (id !== ALL_PHOTOS) return album(await this.rawAlbum(id));
+		const { items } = await this.albumPage(ALL_PHOTOS, 1, 1);
+		return { id, name: ALL_PHOTOS_NAME, thumbnail: items[0]?.id, shared: false };
+	}
+
 	/**
-	 * An album without its assets, and a stamp that changes whenever assets come or go; that of all
-	 * photos is only good for it with `exact`, which asks for more of them.
+	 * An album's name, and a stamp that changes whenever assets come or go. Immich keeps no date of
+	 * the last change of all photos and counts them only with another permission of the key, so
+	 * their stamp is made of the newest and the time.
 	 */
-	async album(id: string, exact = false): Promise<PhotoAlbum & { stamp: string }> {
-		if (id === ALL_PHOTOS) return this.allPhotos(exact ? ALL_PHOTOS_PEEK : 1);
-		const a = await this.call(`/albums/${encodeURIComponent(id)}?withoutAssets=true`);
+	async albumVersion(id: string): Promise<{ name: string; stamp: string }> {
+		if (id === ALL_PHOTOS) {
+			const { items } = await this.albumPage(ALL_PHOTOS, 1, ALL_PHOTOS_PEEK);
+			const time = Math.floor(Date.now() / ALL_PHOTOS_EVERY_MS);
+			return { name: ALL_PHOTOS_NAME, stamp: [time, ...items.map((p) => p.id)].join('|') };
+		}
+		const a = await this.rawAlbum(id);
 		return {
-			...album(a),
+			name: album(a).name,
 			stamp: [a.updatedAt, a.lastModifiedAssetTimestamp, a.assetCount].join('|')
 		};
 	}
 
-	/**
-	 * All photos, as an album. Immich keeps no date of their last change and counts
-	 * them only with another permission of the key, so the stamp is made of the newest and the time.
-	 */
-	private async allPhotos(peek: number) {
-		const { items } = await this.albumPage(ALL_PHOTOS, 1, peek);
-		return {
-			id: ALL_PHOTOS,
-			name: 'All photos',
-			thumbnail: items[0]?.id,
-			shared: false,
-			stamp: [Math.floor(Date.now() / ALL_PHOTOS_EVERY_MS), ...items.map((p) => p.id)].join('|')
-		};
+	private rawAlbum(id: string) {
+		return this.call(`/albums/${encodeURIComponent(id)}?withoutAssets=true`);
 	}
 
 	/** A photo or video. */

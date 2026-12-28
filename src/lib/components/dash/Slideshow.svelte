@@ -27,16 +27,11 @@
 	/** the photo on screen: the one before stays until the next is loaded, so it never fades in half done */
 	let shown = $state<string>();
 
-	// the list changed: on from the photo on screen, or from the same place if it is gone
-	let placed = untrack(() => round);
+	// the photos changed: on from the photo on screen, or from the same place if it is gone; not for
+	// a new round, where `next` sets the place
 	$effect(() => {
-		void list;
+		const list = photos(untrack(() => round));
 		untrack(() => {
-			// a new round: `next` has set the place
-			if (placed !== round) {
-				placed = round;
-				return;
-			}
 			const at = shown ? list.indexOf(shown) : -1;
 			index = at >= 0 ? at : Math.min(index, Math.max(list.length - 1, 0));
 		});

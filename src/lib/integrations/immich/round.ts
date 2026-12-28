@@ -13,24 +13,28 @@ function hash(text: string) {
 	return (h ^ (h >>> 16)) >>> 0;
 }
 
-function shuffled<T extends { id: string }>(photos: T[], seed: string) {
-	const at = new Map(photos.map((p) => [p, hash(`${seed}:${p.id}`)]));
-	return photos.toSorted((a, b) => at.get(a)! - at.get(b)!);
+function shuffled(ids: string[], seed: string) {
+	const at = new Map(ids.map((id) => [id, hash(`${seed}:${id}`)]));
+	return ids.toSorted((a, b) => at.get(a)! - at.get(b)!);
 }
 
 /**
- * The photos of a round, shuffled: all pinned on their own, the `newest` of all albums together
- * and some `older` ones, others each round. The same round comes out the same, so the list can load anew in the middle of it.
+ * The ids of the photos of each round, shuffled: all pinned on their own, the `newest` of all albums
+ * together and some `older` ones, others each round. The same round comes out the same, so the list
+ * can load anew in the middle of it. What is returned keeps the ids only, not the frame.
  */
-export function photosOfRound(
-	{ photos, single, round: { newest, older } }: Pick<Frame, 'photos' | 'single' | 'round'>,
-	round: number
-) {
+export function roundsOf({
+	photos,
+	single,
+	round: { newest, older }
+}: Pick<Frame, 'photos' | 'single' | 'round'>) {
 	const own = new Set(single.map((p) => p.id));
-	const albums = photos.filter((p) => !own.has(p.id)).sort((a, b) => dateOf(b) - dateOf(a));
-	const some = shuffled(albums.slice(newest), `older ${round}`).slice(0, older);
-	return shuffled<{ id: string }>(
-		[...single, ...albums.slice(0, newest), ...some],
-		`order ${round}`
-	);
+	const albums = photos
+		.filter((p) => !own.has(p.id))
+		.sort((a, b) => dateOf(b) - dateOf(a))
+		.map((p) => p.id);
+	const always = [...own, ...albums.slice(0, newest)];
+	const others = albums.slice(newest);
+	return (round: number) =>
+		shuffled([...always, ...shuffled(others, `older ${round}`).slice(0, older)], `order ${round}`);
 }

@@ -15,7 +15,6 @@ import { MAX_DURATION, type TimersConfig } from './types';
 import { SettingsBase, ownSettings, setSettings } from '#lib/services/settings/settings.server.js';
 import { text } from '#lib/server/validation.js';
 import { requireAdmin } from '#lib/server/auth.js';
-import { publish } from '#lib/server/events.js';
 
 // Public like the dashboard itself: anyone at a tablet can set a timer.
 
@@ -113,11 +112,7 @@ export const saveTimersSettings = command(
 		requireAdmin();
 		const config: TimersConfig = { snoozeMinutes, ringMinutes };
 		const id = await setSettings('timers', { ...s, config });
-		if (s.id) {
-			void getTimersSettings(s.id).refresh();
-			// the ring and snooze minutes are in the timers the tablets have
-			publish(s.id);
-		}
+		if (s.id) void getTimersSettings(s.id).refresh();
 		return id;
 	}
 );

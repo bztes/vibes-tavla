@@ -1,17 +1,15 @@
-import { getAmbientFrame, getFrame } from './immich.remote';
+import { getAmbientFrame } from './immich.remote';
 import type { ConnectionInfo } from '../types';
-import { photosOfRound } from './round';
+import { roundsOf } from './round';
 import { hasPhotos, photoUrl, type Frame } from './types';
 
-const rounds = (connection: string, frame?: Frame) => (round: number) =>
-	frame ? photosOfRound(frame, round).map((p) => photoUrl(connection, p.id, 'preview')) : [];
-
-/** The pinned photos for the home tile, round by round. */
-export const tilePhotos = (connection: ConnectionInfo) =>
-	rounds(connection.id, getFrame(connection.id).current);
+/** The addresses of the pinned photos, round by round; undefined if there are none. */
+export function framePhotos(connection: string, frame: Frame) {
+	if (!hasPhotos(frame)) return undefined;
+	const idsOf = roundsOf(frame);
+	return (round: number) => idsOf(round).map((id) => photoUrl(connection, id, 'preview'));
+}
 
 /** The pinned photos for the ambient screen, asked for anew; undefined if there are none. */
-export async function wallpaper(connection: ConnectionInfo) {
-	const frame = await getAmbientFrame(connection.id);
-	return hasPhotos(frame) ? rounds(connection.id, frame) : undefined;
-}
+export const wallpaper = async (connection: ConnectionInfo) =>
+	framePhotos(connection.id, await getAmbientFrame(connection.id));

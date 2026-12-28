@@ -23,19 +23,12 @@ import { closeNotifications, openNotification } from '#lib/server/notifications.
 import { publish } from '#lib/server/events.js';
 
 /** An asset of a pinned album as last seen, to tell which ones are new. */
-interface SeenAsset {
-	id: string;
+interface SeenAsset extends Omit<FramePhoto, 'pin'> {
 	video: boolean;
-	/** ms; when the dashboard first saw it in the album */
-	seenAt: number;
-	/** added after the album was pinned (the first sync finds nothing new) */
-	added: boolean;
-	/** ms; when it was uploaded, if the server says so */
-	uploadedAt?: number;
 }
 
 interface PinnedAlbum extends Pin {
-	/** changes when assets come or go (see `Immich.album`); null until the first sync */
+	/** changes when assets come or go (see `Immich.albumVersion`); null until the first sync */
 	stamp: string | null;
 	assets: SeenAsset[];
 }
@@ -78,11 +71,10 @@ export async function frameOf(connectionId: string): Promise<Frame> {
 	// rather than all photos
 	const photos = new Map<string, FramePhoto>();
 	for (const p of allPhotosLast(pinned))
-		for (const { id, video, seenAt, added, uploadedAt } of p.assets) {
+		for (const { video, ...a } of p.assets) {
 			if (video) continue;
-			const other = photos.get(id);
-			if (!other || (added && !other.added))
-				photos.set(id, { id, pin: p.id, seenAt, added, uploadedAt });
+			const other = photos.get(a.id);
+			if (!other || (a.added && !other.added)) photos.set(a.id, { ...a, pin: p.id });
 		}
 	return {
 		round: roundOf(config),
@@ -184,7 +176,7 @@ async function syncNow(connectionId: string) {
 async function syncPin(connectionId: string, immich: Immich, p: PinnedAlbum) {
 	let album;
 	try {
-		album = await immich.album(p.album, true);
+		album = await immich.albumVersion(p.album);
 	} catch (e) {
 		// deleted or no longer shared: keep what we have, the frame goes on showing it
 		if (e instanceof ServiceError && e.status === 404) return false;

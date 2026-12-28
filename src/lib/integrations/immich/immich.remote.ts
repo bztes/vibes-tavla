@@ -8,7 +8,6 @@ import {
 	keepSecret
 } from '#lib/services/settings/settings.server.js';
 import { text, address } from '#lib/server/validation.js';
-import { publish } from '#lib/server/events.js';
 import { requireAdmin } from '#lib/server/auth.js';
 import { service } from '#lib/server/integrations/http.js';
 import { frameOf, markSeen, pin, pinPhoto, sync, unpin, unpinPhoto } from './pins.server';
@@ -61,9 +60,15 @@ export const getAmbientFrame = command(id, async (connection) => {
 // the tablets learn of the changes below by an event and ask for the frame anew
 
 /** Changes the pins; the new frame rides along with the response, so the button never shows the old state. */
-async function changePins(connection: string, change: () => Promise<void>) {
-	await service(change);
-	await getFrame(connection).refresh();
+async function changePins(
+	change: (connection: string, id: string) => Promise<void>,
+	connection: string,
+	id: string
+) {
+	await service(() => change(connection, id));
+	await getFrame(connection)
+		.refresh()
+		.catch(() => {});
 }
 
 /** The new photos were looked at: the home tile and the ambient screen stop counting them. */
@@ -71,23 +76,19 @@ export const markPhotosSeen = command(id, (connection) => markSeen(connection));
 
 const pinInput = v.object({ connection: id, album: id });
 
-export const pinAlbum = command(pinInput, (p) =>
-	changePins(p.connection, () => pin(p.connection, p.album))
-);
+export const pinAlbum = command(pinInput, (p) => changePins(pin, p.connection, p.album));
 
-export const unpinAlbum = command(pinInput, (p) =>
-	changePins(p.connection, () => unpin(p.connection, p.album))
-);
+export const unpinAlbum = command(pinInput, (p) => changePins(unpin, p.connection, p.album));
 
 const photoInput = v.object({ connection: id, photo: id });
 
 /** Pins a single photo, whatever album it is in. */
 export const pinSinglePhoto = command(photoInput, (p) =>
-	changePins(p.connection, () => pinPhoto(p.connection, p.photo))
+	changePins(pinPhoto, p.connection, p.photo)
 );
 
 export const unpinSinglePhoto = command(photoInput, (p) =>
-	changePins(p.connection, () => unpinPhoto(p.connection, p.photo))
+	changePins(unpinPhoto, p.connection, p.photo)
 );
 
 // ---- settings ----
@@ -138,10 +139,6 @@ export const checkImmichSettings = command(Settings, async (s) => {
 export const saveImmichSettings = command(Settings, async (s) => {
 	requireAdmin();
 	const id = await setSettings('immich', { ...s, config: await configOf(s) });
-	if (s.id) {
-		void getImmichSettings(s.id).refresh();
-		// the frames show as many photos as set now
-		publish(s.id);
-	}
+	if (s.id) void getImmichSettings(s.id).refresh();
 	return id;
 });

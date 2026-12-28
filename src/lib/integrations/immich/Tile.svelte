@@ -8,8 +8,8 @@
 	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Slideshow from '#lib/components/dash/Slideshow.svelte';
-	import { count, hasPhotos, unseenPhotos } from './types';
-	import { tilePhotos } from './ambient';
+	import { count, unseenPhotos } from './types';
+	import { framePhotos } from './ambient';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
@@ -22,10 +22,10 @@
 		if (single) names.push(count(single, 'pinned photo', 'pinned photos'));
 		return names.join(', ');
 	});
-	const photos = $derived(tilePhotos(connection));
+	const photos = $derived(frame && framePhotos(connection.id, frame));
 </script>
 
-{#if frame && hasPhotos(frame)}
+{#if photos}
 	<HomeTile {connection}>
 		{#snippet background()}
 			<Slideshow {photos} seconds={15} class="absolute inset-0" />

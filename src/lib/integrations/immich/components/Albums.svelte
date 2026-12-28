@@ -29,17 +29,18 @@
 		allPhotos.thumbnail || pinnedIds.has(ALL_PHOTOS) ? [allPhotos, ...inAlbums] : inAlbums
 	);
 	const single = $derived(pins.current?.single ?? []);
-	const singles = $derived<PhotoAlbum>({
-		id: PINNED,
-		name: 'Pinned photos',
-		assetCount: single.length,
-		thumbnail: single[0]?.id,
-		shared: false
+	const pinned = $derived.by(() => {
+		const list = albums.filter((a) => pinnedIds.has(a.id));
+		if (single.length)
+			list.unshift({
+				id: PINNED,
+				name: 'Pinned photos',
+				assetCount: single.length,
+				thumbnail: single[0].id,
+				shared: false
+			});
+		return list;
 	});
-	const pinned = $derived([
-		...(single.length ? [singles] : []),
-		...albums.filter((a) => pinnedIds.has(a.id))
-	]);
 	const others = $derived(albums.filter((a) => !pinnedIds.has(a.id)));
 
 	const details = (a: PhotoAlbum) =>

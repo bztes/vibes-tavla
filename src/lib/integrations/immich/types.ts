@@ -44,7 +44,7 @@ export interface FramePhoto {
 	pin: string;
 	/** ms; when the dashboard first saw it in the album */
 	seenAt: number;
-	/** added after the album was pinned */
+	/** added after the album was pinned (the first sync finds nothing new) */
 	added: boolean;
 	/** ms; when it was uploaded, if the server says so */
 	uploadedAt?: number;
