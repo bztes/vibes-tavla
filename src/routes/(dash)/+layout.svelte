@@ -126,7 +126,7 @@
 	]}
 >
 	{#each mounted as connection (connection.id)}
-		{@const shown = connection.id === active?.id}
+		{const shown = $derived(connection.id === active?.id)}
 		<div
 			class={['absolute inset-0', !shown && 'pointer-events-none [content-visibility:hidden]']}
 			inert={!shown}

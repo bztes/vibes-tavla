@@ -50,7 +50,7 @@
 	<Dialog bind:open title="Play on" size="sm">
 		<ul class="-mx-3 -my-2 grid gap-1">
 			{#each [null, ...targets] as t (t ? `${t.connection.id}/${t.id}` : 'here')}
-				{@const Icon = t ? iconFor(t.connection.icon) : Tablet}
+				{const Icon = $derived(t ? iconFor(t.connection.icon) : Tablet)}
 				<li>
 					<button
 						class="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left hover:bg-raised"

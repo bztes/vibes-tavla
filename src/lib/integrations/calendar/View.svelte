@@ -152,8 +152,8 @@
 					</div>
 					<div class="grid grid-cols-7">
 						{#each weeks.flat() as d (d)}
-							{@const events = live.days.get(d) ?? []}
-							{@const inMonth = monthStart(d) === shownMonth}
+							{const events = $derived(live.days.get(d) ?? [])}
+							{const inMonth = $derived(monthStart(d) === shownMonth)}
 							<button
 								class={[
 									'grid min-h-14 content-start gap-1 border-line p-1 text-left transition-colors not-nth-[7n]:border-r not-nth-last-[-n+7]:border-b hover:bg-raised sm:min-h-24 sm:p-1.5',

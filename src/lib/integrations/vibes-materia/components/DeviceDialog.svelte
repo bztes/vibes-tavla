@@ -44,7 +44,7 @@
 	{onclose}
 >
 	{#if shown}
-		{@const node = shown.node}
+		{const node = $derived(shown.node)}
 		<div class="grid gap-5 pb-1">
 			{#each groups as g (g.ep.id)}
 				<section class="grid gap-3">

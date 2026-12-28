@@ -60,7 +60,7 @@
 		aria-label={label}
 	>
 		{#each options as o (o.value)}
-			{@const selected = o.value === value}
+			{const selected = $derived(o.value === value)}
 			<button
 				type="button"
 				{role}

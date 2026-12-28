@@ -130,7 +130,7 @@
 		</div>
 		<ul class="divide-y divide-line border-line md:border-t">
 			{#each connections as i, n (i.id)}
-				{@const Icon = iconFor(i.icon)}
+				{const Icon = $derived(iconFor(i.icon))}
 				<li
 					style:--cols={cols}
 					class="grid items-center gap-3 px-5 py-3 md:grid-cols-(--cols) md:gap-4"
@@ -203,7 +203,9 @@
 							</button>
 							<div class="flex flex-wrap gap-1.5 md:justify-center">
 								{#each d.users as u (u.userId)}
-									{@const shown = shownIn(data.choices, placeOf(u.userId, d.deviceId), i.id)}
+									{const shown = $derived(
+										shownIn(data.choices, placeOf(u.userId, d.deviceId), i.id)
+									)}
 									<button
 										role="switch"
 										aria-checked={shown}
@@ -238,7 +240,7 @@
 	{#if !editing}
 		<div class="grid gap-2">
 			{#each integrationService.all as t (t.id)}
-				{@const Icon = iconFor(t.icon)}
+				{const Icon = $derived(iconFor(t.icon))}
 				<button
 					class="flex items-center gap-3 rounded-2xl border border-line p-3 text-left transition-colors hover:border-muted hover:bg-raised"
 					onclick={() => (editing = { integration: t.id })}

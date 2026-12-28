@@ -105,7 +105,7 @@
 			{#if found.length}
 				<ul class="grid gap-1">
 					{#each found as receiver (receiver.udn)}
-						{@const on = added(receiver) >= 0}
+						{const on = $derived(added(receiver) >= 0)}
 						<li>
 							<button
 								type="button"

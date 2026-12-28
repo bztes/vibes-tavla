@@ -120,7 +120,7 @@
 >
 	<div class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-3">
 		{#each SCHEMES as s (s.id)}
-			{@const active = currentScheme === s.id}
+			{const active = $derived(currentScheme === s.id)}
 			<button
 				data-scheme={s.id}
 				class={[

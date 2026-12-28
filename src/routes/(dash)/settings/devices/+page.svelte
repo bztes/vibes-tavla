@@ -167,7 +167,7 @@
 							</th>
 						</tr>
 						{#each g.users as d (d.userId)}
-							{@const key = `${d.deviceId}-${d.userId}`}
+							{const key = $derived(`${d.deviceId}-${d.userId}`)}
 							<tr>
 								<th
 									scope="row"

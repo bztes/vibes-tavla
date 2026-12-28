@@ -70,7 +70,7 @@
 		<legend class="mb-1.5 text-sm font-medium">Icon</legend>
 		<div class="grid grid-cols-8 gap-1.5 max-sm:grid-cols-6">
 			{#each ICON_KEYS as key (key)}
-				{@const Icon = ICONS[key].icon}
+				{const Icon = $derived(ICONS[key].icon)}
 				<label class="cursor-pointer" title={ICONS[key].label}>
 					<input class="peer sr-only" type="radio" value={key} bind:group={icon} />
 					<span

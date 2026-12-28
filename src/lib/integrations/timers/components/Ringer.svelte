@@ -71,7 +71,7 @@
 	>
 		<div class="grid w-full max-w-lg gap-4">
 			{#each shown as r (r.key)}
-				{@const Icon = r.kind === 'timer' ? Timer : AlarmClock}
+				{const Icon = $derived(r.kind === 'timer' ? Timer : AlarmClock)}
 				<section class="grid gap-6 rounded-3xl bg-surface p-6 text-center shadow-2xl md:p-8">
 					<div class="grid justify-items-center gap-3">
 						<span

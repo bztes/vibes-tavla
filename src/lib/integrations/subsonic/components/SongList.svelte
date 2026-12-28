@@ -17,7 +17,7 @@
 
 <ol class="grid">
 	{#each songs as s, i (`${i}:${s.id}`)}
-		{@const current = isCurrent(s)}
+		{const current = $derived(isCurrent(s))}
 		<li>
 			<button
 				class={[

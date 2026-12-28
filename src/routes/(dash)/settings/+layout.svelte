@@ -58,7 +58,7 @@
 				<span class="text-xs font-semibold tracking-wider text-muted uppercase">Settings</span>
 			</div>
 			{#each sections as s (s.href)}
-				{@const current = page.url.pathname === s.href}
+				{const current = $derived(page.url.pathname === s.href)}
 				<a
 					href={s.href}
 					class={[

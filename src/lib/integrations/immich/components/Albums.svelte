@@ -56,7 +56,7 @@
 		class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]"
 	>
 		{#each list as a (a.id)}
-			{@const detail = details(a)}
+			{const detail = $derived(details(a))}
 			<button
 				class="grid content-start gap-2 text-left transition-transform active:scale-[0.97]"
 				onclick={() => onopen(a.id)}

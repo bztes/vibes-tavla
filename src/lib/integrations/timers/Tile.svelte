@@ -27,7 +27,7 @@
 		{#if shown.length}
 			<ul class="grid gap-1.5">
 				{#each shown as t (t.id)}
-					{@const left = timerLeft(t, live.now)}
+					{const left = $derived(timerLeft(t, live.now))}
 					<li class="grid min-w-0 leading-tight">
 						<span
 							class={[
@@ -45,7 +45,7 @@
 				{/each}
 			</ul>
 		{:else if live.nextAlarm}
-			{@const { alarm, next } = live.nextAlarm}
+			{const { alarm, next } = $derived(live.nextAlarm)}
 			<span class="text-3xl font-semibold tracking-tight tabular-nums">
 				{next === alarm.snoozeUntil ? clockLabel(next! - live.now) : alarm.time}
 			</span>

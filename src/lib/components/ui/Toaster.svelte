@@ -42,8 +42,8 @@
 	onfocusout={resumeToasts}
 >
 	{#each toasts as t (t.id)}
-		{@const Icon = icons[t.tone]}
-		{@const SourceIcon = t.source?.icon ? iconFor(t.source.icon) : null}
+		{const Icon = $derived(icons[t.tone])}
+		{const SourceIcon = $derived(t.source?.icon ? iconFor(t.source.icon) : null)}
 		<div
 			animate:flip={{ duration: 200 }}
 			in:fly={{ y: -12, duration: 200 }}

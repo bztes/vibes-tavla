@@ -74,10 +74,12 @@
 {#if viewing && frame}
 	{#key viewing}
 		<FullscreenBoundary onclose={close}>
-			{@const photos = await load(frame)}
-			{@const index = Math.max(
-				0,
-				photos.findIndex((p) => p.id === (current ?? viewing.at))
+			{const photos = $derived(await load(frame))}
+			{const index = $derived(
+				Math.max(
+					0,
+					photos.findIndex((p) => p.id === (current ?? viewing.at))
+				)
 			)}
 			{#if photos.length}
 				<Lightbox

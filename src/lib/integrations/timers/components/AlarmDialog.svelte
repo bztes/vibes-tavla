@@ -68,7 +68,7 @@
 			<span class="text-sm font-medium">Repeat · {daysLabel(days, firstDay)}</span>
 			<div class="grid grid-cols-7 gap-1.5">
 				{#each weekdays(firstDay) as d (d.day)}
-					{@const on = days.includes(d.day)}
+					{const on = $derived(days.includes(d.day))}
 					<button
 						type="button"
 						aria-pressed={on}

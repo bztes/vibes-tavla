@@ -19,8 +19,8 @@
 
 <ul class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2">
 	{#each stations as s (s.id)}
-		{@const on = player.isOn(connection, s.id)}
-		{@const loved = favourites.has(s.id)}
+		{const on = $derived(player.isOn(connection, s.id))}
+		{const loved = $derived(favourites.has(s.id))}
 		<li
 			class={[
 				'flex items-center gap-1 rounded-2xl bg-surface pr-1 transition-colors hover:bg-raised',

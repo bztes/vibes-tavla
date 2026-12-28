@@ -69,8 +69,8 @@
 	{/if}
 
 	{#if c.colorTemperature}
-		{@const min = ep.colorTempMin ?? 153}
-		{@const max = ep.colorTempMax ?? 500}
+		{const min = $derived(ep.colorTempMin ?? 153)}
+		{const max = $derived(ep.colorTempMax ?? 500)}
 		<Slider
 			label="Color"
 			{min}

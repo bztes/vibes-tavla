@@ -240,10 +240,10 @@
 	>
 		{#if photo}
 			{#key photo.id}
-				{@const src = photoUrl(connection, photo.id, 'preview')}
+				{const src = $derived(photoUrl(connection, photo.id, 'preview'))}
 				<div class="absolute inset-0" transition:fade={{ duration: playing ? 1200 : 150 }}>
 					{#if photo.video && !output}
-						<!-- svelte-ignore a11y_media_has_caption -->
+						<!-- svelte-ignore a11y_media_has_caption, a11y_autoplay -->
 						<video
 							src={photoUrl(connection, photo.id, 'video')}
 							poster={src}

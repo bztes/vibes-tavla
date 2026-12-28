@@ -116,7 +116,7 @@
 				<div class="scrollbar-thin overflow-x-auto rounded-3xl bg-surface">
 					<ol class="flex w-max gap-1 p-3">
 						{#each w.hours as h, i (h.time)}
-							{@const c = condition(h.code, h.day)}
+							{const c = $derived(condition(h.code, h.day))}
 							<li class="grid w-16 justify-items-center gap-2 rounded-2xl py-3 text-sm">
 								<span class="text-muted tabular-nums">
 									{i === 0 ? 'Now' : placeTime(w, h.time, { hour: '2-digit' })}
@@ -142,7 +142,7 @@
 				<div class="rounded-3xl bg-surface px-3 sm:px-5">
 					<ol class="divide-y divide-line">
 						{#each w.days as d, i (d.date)}
-							{@const c = condition(d.code)}
+							{const c = $derived(condition(d.code))}
 							<li
 								class="grid grid-cols-[2.75rem_1.75rem_2rem_1fr_2rem] items-center gap-2 py-2.5 tabular-nums sm:grid-cols-[4.5rem_2rem_2.5rem_1fr_2.5rem] sm:gap-3"
 							>
@@ -160,7 +160,7 @@
 											{/each}
 										</span>
 										{#each LABELLED as n (n)}
-											{@const h = d.hours[n]}
+											{const h = $derived(d.hours[n])}
 											{#if h}
 												<span
 													class={[
@@ -208,7 +208,7 @@
 {/if}
 
 {#snippet stat(icon: typeof Sun, label: string, value: string)}
-	{@const StatIcon = icon}
+	{const StatIcon = $derived(icon)}
 	<div class="flex items-center gap-2.5 rounded-2xl bg-raised px-3 py-2.5">
 		<StatIcon class="size-4 shrink-0 text-muted" />
 		<div class="grid min-w-0">

@@ -6,10 +6,10 @@ One SvelteKit (adapter-node) process with a SQLite database (`app.db`). The brow
 
 ## Development
 
-Node.js 24+ and pnpm (via corepack):
+Node.js 26+ and pnpm (via corepack, which Node.js no longer bundles):
 
 ```sh
-corepack enable
+npm install -g corepack && corepack enable
 pnpm install
 cp .env.example .env
 pnpm dev     # http://localhost:5173, database in ./data
