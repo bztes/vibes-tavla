@@ -1,16 +1,19 @@
 <!--
 	One photo or video full screen; swipe or the arrows go through the list. Played (the slideshow), it goes on to
 	the next photo by itself, skipping videos, and keeps the screen on. A tap shows or hides the buttons.
+	A photo can be pinned to the picture frame.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { ChevronLeft, ChevronRight, Pause, Play, X } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight, Pause, Pin, PinOff, Play, X } from '@lucide/svelte';
 	import { screen } from '#lib/screen.svelte.js';
 	import Button from '#lib/components/ui/Button.svelte';
 	import OutputButton from '#lib/services/output/OutputButton.svelte';
 	import { remote, type OutputTarget, type RemoteStatus } from '#lib/services/output/index.js';
-	import { notifier } from '#lib/notifications.svelte.js';
+	import { notifier, toast } from '#lib/notifications.svelte.js';
+	import { liveFrame } from '../frame.svelte';
+	import { pinSinglePhoto, unpinSinglePhoto } from '../immich.remote';
 	import { formatDay, photoUrl, type Photo } from '../types';
 
 	interface Props {
@@ -100,6 +103,36 @@
 		const id = setTimeout(() => (chrome = false), 5000);
 		return () => clearTimeout(id);
 	});
+
+	const frame = liveFrame(() => connection);
+	const pinned = $derived(!!photo && !!frame.current?.single.some((p) => p.id === photo.id));
+	/** a change is on its way: further taps wait for it */
+	let pinning = false;
+
+	async function togglePin() {
+		if (!photo || pinning) return;
+		const changed = photo;
+		const input = { connection, photo: changed.id };
+		const unpin = pinned;
+		pinning = true;
+		poke();
+		try {
+			// shown at once; the frame the command brings back replaces it
+			await (unpin ? unpinSinglePhoto(input) : pinSinglePhoto(input)).updates(
+				frame.withOverride((f) => {
+					if (!f) return f;
+					const others = f.single.filter((p) => p.id !== changed.id);
+					return { ...f, single: unpin ? others : [changed, ...others] };
+				})
+			);
+		} catch (e) {
+			toast.error(unpin ? 'Could not unpin the photo' : 'Could not pin the photo', e, {
+				key: `pin:${input.photo}`
+			});
+		} finally {
+			pinning = false;
+		}
+	}
 
 	/** the target that shows the photos too; null: only this tablet */
 	let output = $state<OutputTarget | null>(null);
@@ -309,6 +342,17 @@
 				{#if album}<p class="truncate text-xs text-white/60">{album}</p>{/if}
 			</div>
 			<span class="text-sm text-white/60 tabular-nums">{index + 1} / {photos.length}</span>
+			{#if photo && !photo.video}
+				<Button
+					size="icon"
+					class="bg-white/10 hover:bg-white/20 {pinned ? 'text-primary' : 'text-white'}"
+					aria-label={pinned ? 'Unpin from the picture frame' : 'Pin to the picture frame'}
+					aria-pressed={pinned}
+					onclick={togglePin}
+				>
+					{#if pinned}<PinOff />{:else}<Pin />{/if}
+				</Button>
+			{/if}
 			<OutputButton
 				kind="image"
 				target={output}

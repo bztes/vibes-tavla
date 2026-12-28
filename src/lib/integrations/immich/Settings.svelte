@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import type { SettingsProps } from '#lib/services/settings/index.js';
 	import { getImmichSettings, saveImmichSettings, checkImmichSettings } from './immich.remote';
+	import { MAX_IN_ROUND, roundOf } from './types';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
 	import Permissions from '#lib/services/settings/Permissions.svelte';
@@ -21,7 +22,8 @@
 		icon: stored?.icon ?? 'image',
 		url: stored?.url ?? '',
 		/** empty keeps the stored one */
-		apiKey: ''
+		apiKey: '',
+		...roundOf(stored)
 	});
 
 	const settings = () => ({ id, ...s });
@@ -70,11 +72,41 @@
 		<Permissions
 			permissions={[
 				{ name: 'album.read', why: 'list albums, own and shared' },
-				{ name: 'asset.read', why: 'photos of an album, smart search' },
+				{ name: 'asset.read', why: 'all photos and those of an album, smart search' },
 				{ name: 'asset.view', why: 'thumbnails, photos and videos' }
 			]}
 		/>
 	</SecretField>
+	<Field
+		label="Newest photos on the picture frame"
+		for="int-newest"
+		hint="The latest of all pinned albums together. Photos pinned on their own always show."
+	>
+		<Input
+			id="int-newest"
+			type="number"
+			min={1}
+			max={MAX_IN_ROUND}
+			step={1}
+			required
+			bind:value={s.newest}
+		/>
+	</Field>
+	<Field
+		label="Older photos on the picture frame"
+		for="int-older"
+		hint="Picked at random from the rest, others each round. 0 shows none."
+	>
+		<Input
+			id="int-older"
+			type="number"
+			min={0}
+			max={MAX_IN_ROUND}
+			step={1}
+			required
+			bind:value={s.older}
+		/>
+	</Field>
 	{#snippet actions()}
 		<Button variant="outline" onclick={checkConnection} loading={checking} disabled={checking}>
 			Check connection

@@ -5,7 +5,9 @@
 	import { closeLayer, layers, openLayer } from '#lib/layers.svelte.js';
 	import { Pager } from '#lib/pager.svelte.js';
 	import Button from '#lib/components/ui/Button.svelte';
+	import { liveFrame } from '../frame.svelte';
 	import Lightbox from './Lightbox.svelte';
+	import PinBadge from './PinBadge.svelte';
 	import Thumb from './Thumb.svelte';
 	import type { Photo, PhotoPage } from '../types';
 
@@ -19,6 +21,9 @@
 	}
 
 	let { connection, load, album, empty = 'No photos here.' }: Props = $props();
+
+	const frame = liveFrame(() => connection);
+	const pinned = $derived(new Set(frame.current?.single.map((p) => p.id)));
 
 	const photos = new Pager<Photo, number>('1200px');
 	// full screen is a layer: back closes it
@@ -61,6 +66,9 @@
 			{/if}
 			{#if p.favorite}
 				<Star class="absolute top-1.5 left-1.5 size-4 fill-white text-white drop-shadow" />
+			{/if}
+			{#if pinned.has(p.id)}
+				<PinBadge class="top-1.5 right-1.5 size-6" />
 			{/if}
 		</button>
 	{/each}

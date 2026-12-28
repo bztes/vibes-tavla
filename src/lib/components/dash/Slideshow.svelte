@@ -1,6 +1,6 @@
 <!--
-	Photos one after another with a cross-fade, in the given order and round again. When the list
-	changes it goes on from the photo on screen.
+	Photos one after another with a cross-fade, round after round, each in the order given for it. When
+	the list changes in the middle of one it goes on from the photo on screen.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -9,8 +9,8 @@
 	import { isShown } from '#lib/shown.svelte.js';
 
 	interface Props {
-		/** image addresses */
-		photos: string[];
+		/** the image addresses of a round; the same for the same round, as long as the photos are */
+		photos: (round: number) => string[];
 		seconds?: number;
 		/** position it with `class` (e.g. absolute inset-0); the photos cover it */
 		class?: string;
@@ -20,25 +20,39 @@
 
 	const inSight = isShown();
 
+	/** starts anywhere, so it is not the same round each time it opens */
+	let round = $state(Math.floor(Math.random() * 1e9));
+	const list = $derived(photos(round));
 	let index = $state(0);
 	/** the photo on screen: the one before stays until the next is loaded, so it never fades in half done */
 	let shown = $state<string>();
 
 	// the list changed: on from the photo on screen, or from the same place if it is gone
+	let placed = untrack(() => round);
 	$effect(() => {
-		const list = photos;
+		void list;
 		untrack(() => {
+			// a new round: `next` has set the place
+			if (placed !== round) {
+				placed = round;
+				return;
+			}
 			const at = shown ? list.indexOf(shown) : -1;
 			index = at >= 0 ? at : Math.min(index, Math.max(list.length - 1, 0));
 		});
 	});
 
 	/** the photo to show; `shown` turns to it once it has loaded */
-	const photo = $derived(photos[index]);
-	const upcoming = $derived(photos[(index + 1) % photos.length]);
+	const photo = $derived(list[index]);
+	const upcoming = $derived(index + 1 < list.length ? list[index + 1] : photos(round + 1)[0]);
 
 	const next = () => {
-		if (photos.length) index = (index + 1) % photos.length;
+		if (index + 1 < list.length) index++;
+		else if (list.length) {
+			round++;
+			// not the photo on screen once more
+			index = list.length > 1 && list[0] === shown ? 1 : 0;
+		}
 	};
 
 	$effect(() => {
@@ -70,7 +84,7 @@
 	});
 
 	// a boolean, so a changed list does not restart the count
-	const several = $derived(photos.length > 1);
+	const several = $derived(list.length > 1);
 
 	$effect(() => {
 		// counts from when a photo is on screen, not from when it was asked for

@@ -1,5 +1,5 @@
 /** Talks to an Immich server with an API key. */
-import type { Photo, PhotoAlbum, PhotoPage } from './types';
+import { ALL_PHOTOS, type Photo, type PhotoAlbum, type PhotoPage } from './types';
 import { ServiceError, baseUrl, fetchService } from '#lib/server/integrations/http.js';
 import { mediaService } from '#lib/services/media/index.server.js';
 import { watchService } from '#lib/services/watch/index.server.js';
@@ -9,6 +9,9 @@ import { sync } from './pins.server';
 export interface ImmichConfig {
 	url: string;
 	apiKey: string;
+	/** photos in each round of the picture frame (see `ROUND`); missing in older settings */
+	newest?: number;
+	older?: number;
 }
 
 type Raw = Record<string, unknown>;
@@ -33,11 +36,18 @@ const photo = (a: Raw): Photo => ({
 	takenAt: str(a.localDateTime) ?? str(a.fileCreatedAt),
 	name: str(a.originalFileName),
 	duration: a.type === 'VIDEO' ? str(a.duration) : undefined,
-	favorite: a.isFavorite === true
+	favorite: a.isFavorite === true,
+	uploadedAt: Date.parse(str(a.createdAt) ?? '') || undefined
 });
 
 /** Assets per request when all of an album are needed. */
 const ALL_PAGE = 1000;
+
+/** With all photos pinned, at most this many are on the frame, the newest: a library can be huge. */
+const ALL_PHOTOS_MAX = 2000;
+/** The newest photos tell whether some came or went; older ones are looked at this often. */
+const ALL_PHOTOS_PEEK = 100;
+const ALL_PHOTOS_EVERY_MS = 10 * 60_000;
 
 export class Immich {
 	constructor(private readonly config: ImmichConfig) {}
@@ -106,8 +116,12 @@ export class Immich {
 		});
 	}
 
-	/** An album without its assets, and a stamp that changes whenever assets come or go. */
-	async album(id: string) {
+	/**
+	 * An album without its assets, and a stamp that changes whenever assets come or go; that of all
+	 * photos is only good for it with `exact`, which asks for more of them.
+	 */
+	async album(id: string, exact = false): Promise<PhotoAlbum & { stamp: string }> {
+		if (id === ALL_PHOTOS) return this.allPhotos(exact ? ALL_PHOTOS_PEEK : 1);
 		const a = await this.call(`/albums/${encodeURIComponent(id)}?withoutAssets=true`);
 		return {
 			...album(a),
@@ -115,9 +129,31 @@ export class Immich {
 		};
 	}
 
+	/**
+	 * All photos, as an album. Immich keeps no date of their last change and counts
+	 * them only with another permission of the key, so the stamp is made of the newest and the time.
+	 */
+	private async allPhotos(peek: number) {
+		const { items } = await this.albumPage(ALL_PHOTOS, 1, peek);
+		return {
+			id: ALL_PHOTOS,
+			name: 'All photos',
+			thumbnail: items[0]?.id,
+			shared: false,
+			stamp: [Math.floor(Date.now() / ALL_PHOTOS_EVERY_MS), ...items.map((p) => p.id)].join('|')
+		};
+	}
+
+	/** A photo or video. */
+	async asset(id: string) {
+		return photo(await this.call(`/assets/${encodeURIComponent(id)}`));
+	}
+
 	/** One page of an album, newest first. */
 	async albumPage(id: string, page: number, size: number): Promise<PhotoPage> {
-		return this.searchPage('/search/metadata', { albumIds: [id], order: 'desc' }, page, size);
+		// of all photos the archived ones stay out, as in Immich's timeline
+		const filter = id === ALL_PHOTOS ? { visibility: 'timeline' } : { albumIds: [id] };
+		return this.searchPage('/search/metadata', { ...filter, order: 'desc' }, page, size);
 	}
 
 	/** Smart search (needs machine learning on the server). */
@@ -137,13 +173,14 @@ export class Immich {
 		};
 	}
 
-	/** Every asset of an album; for the picture frame. */
+	/** Every asset of an album (of all photos: the newest); for the picture frame. */
 	async allAssets(id: string): Promise<Photo[]> {
 		const out: Photo[] = [];
 		for (let page: number | null = 1; page;) {
 			const r: PhotoPage = await this.albumPage(id, page, ALL_PAGE);
 			out.push(...r.items);
 			page = r.items.length ? r.next : null;
+			if (id === ALL_PHOTOS && out.length >= ALL_PHOTOS_MAX) break;
 		}
 		return out;
 	}

@@ -1,10 +1,12 @@
 <!--
-	The slideshow of the ambient screen: the photos the connections offer (the pinned albums of
-	Immich), one connection after another. Asked for when it mounts, and again now and then.
+	The slideshow of the ambient screen: the photos the connections offer, one connection
+	after another. Asked for when it mounts, and again now and then.
 -->
 <script module lang="ts">
+	import type { Rounds } from './index';
+
 	/** the photos of the last time, shown again at once while they load anew */
-	let last: string[] = [];
+	let last: Rounds[] = [];
 </script>
 
 <script lang="ts">
@@ -19,21 +21,22 @@
 	/** the photo list is asked for again this often */
 	const RELOAD_MS = 5 * 60_000;
 
-	let photos = $state(last);
+	let rounds = $state.raw(last);
+	const photos = (round: number) => rounds.flatMap((r) => r(round));
 
 	$effect(() => {
 		const list = connections;
 		let gone = false;
 		const photosOf = async (connection: ConnectionInfo) => {
 			try {
-				return (await wallpaperService.of(connection.integration)?.(connection)) ?? [];
+				return await wallpaperService.of(connection.integration)?.(connection);
 			} catch {
-				return []; // away for a moment: the next load catches up
+				return undefined; // away for a moment: the next load catches up
 			}
 		};
 		const load = async () => {
 			const lists = await Promise.all(list.map(photosOf));
-			if (!gone) photos = last = lists.flat();
+			if (!gone) rounds = last = lists.filter((l) => l !== undefined);
 		};
 		void untrack(load);
 		const id = setInterval(() => void load(), RELOAD_MS);
@@ -44,6 +47,6 @@
 	});
 </script>
 
-{#if photos.length}
+{#if rounds.length}
 	<Slideshow {photos} seconds={30} class={klass} />
 {/if}

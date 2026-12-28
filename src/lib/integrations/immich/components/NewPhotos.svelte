@@ -4,6 +4,7 @@
 	tablets. Nothing while there are none.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { closeLayer, layers, openLayer } from '#lib/layers.svelte.js';
 	import { getAlbumAssets, markPhotosSeen } from '../immich.remote';
 	import { liveFrame } from '../frame.svelte';
@@ -41,7 +42,10 @@
 	}
 
 	$effect(() => {
-		if (frame && unseenPhotos(frame).length) void markPhotosSeen(connection.id).catch(() => {});
+		if (!frame || !unseenPhotos(frame).length) return;
+		const { id } = connection;
+		// untracked: a command reads and changes its own count of pending calls, which would run this again
+		untrack(() => void markPhotosSeen(id).catch(() => {}));
 	});
 </script>
 

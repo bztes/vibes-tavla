@@ -1,57 +1,75 @@
-<!-- The new photos, then all albums, the pinned ones first. -->
+<!-- The new photos, then all photos and the albums, the pinned ones first. -->
 <script lang="ts">
-	import { Pin } from '@lucide/svelte';
-	import { getPhotoAlbums } from '../immich.remote';
+	import { getPhotoAlbum, getPhotoAlbums } from '../immich.remote';
 	import { liveFrame } from '../frame.svelte';
 	import type { ConnectionInfo } from '../../types';
-	import type { PhotoAlbum } from '../types';
+	import { ALL_PHOTOS, PINNED, count, type PhotoAlbum } from '../types';
 	import Thumb from './Thumb.svelte';
 	import NewPhotos from './NewPhotos.svelte';
+	import PinBadge from './PinBadge.svelte';
 
 	interface Props {
 		connection: ConnectionInfo;
+		/** with an album's id, or `ALL_PHOTOS` or `PINNED` */
 		onopen: (id: string) => void;
 	}
 
 	let { connection, onopen }: Props = $props();
 
-	const albums = $derived(await getPhotoAlbums(connection.id));
+	const [inAlbums, allPhotos] = $derived(
+		await Promise.all([
+			getPhotoAlbums(connection.id),
+			getPhotoAlbum({ connection: connection.id, album: ALL_PHOTOS })
+		])
+	);
 	const pins = liveFrame(() => connection.id);
 	const pinnedIds = $derived(new Set(pins.current?.pins.map((p) => p.album)));
-	const pinned = $derived(albums.filter((a) => pinnedIds.has(a.id)));
+	// without a cover there are none
+	const albums = $derived(
+		allPhotos.thumbnail || pinnedIds.has(ALL_PHOTOS) ? [allPhotos, ...inAlbums] : inAlbums
+	);
+	const single = $derived(pins.current?.single ?? []);
+	const singles = $derived<PhotoAlbum>({
+		id: PINNED,
+		name: 'Pinned photos',
+		assetCount: single.length,
+		thumbnail: single[0]?.id,
+		shared: false
+	});
+	const pinned = $derived([
+		...(single.length ? [singles] : []),
+		...albums.filter((a) => pinnedIds.has(a.id))
+	]);
 	const others = $derived(albums.filter((a) => !pinnedIds.has(a.id)));
+
+	const details = (a: PhotoAlbum) =>
+		[
+			a.assetCount === undefined ? '' : count(a.assetCount, 'item', 'items'),
+			a.shared && a.owner ? a.owner : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
 </script>
 
-{#snippet card(a: PhotoAlbum)}
-	<button
-		class="grid gap-2 text-left transition-transform active:scale-[0.97]"
-		onclick={() => onopen(a.id)}
-	>
-		<span class="relative">
-			<Thumb connection={connection.id} asset={a.thumbnail} class="aspect-square rounded-2xl" />
-			{#if pinnedIds.has(a.id)}
-				<span
-					class="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-primary-foreground"
-				>
-					<Pin class="size-3.5" />
-				</span>
-			{/if}
-		</span>
-		<span class="min-w-0">
-			<span class="block truncate text-sm font-semibold">{a.name}</span>
-			<span class="block truncate text-xs text-muted">
-				{a.assetCount} items{a.owner && a.shared ? ` · ${a.owner}` : ''}
-			</span>
-		</span>
-	</button>
-{/snippet}
-
-{#snippet grid(list: PhotoAlbum[])}
+{#snippet grid(list: PhotoAlbum[], isPinned: boolean)}
 	<div
 		class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]"
 	>
 		{#each list as a (a.id)}
-			{@render card(a)}
+			{@const detail = details(a)}
+			<button
+				class="grid content-start gap-2 text-left transition-transform active:scale-[0.97]"
+				onclick={() => onopen(a.id)}
+			>
+				<span class="relative">
+					<Thumb connection={connection.id} asset={a.thumbnail} class="aspect-square rounded-2xl" />
+					{#if isPinned}<PinBadge class="top-2 right-2 size-7" />{/if}
+				</span>
+				<span class="min-w-0">
+					<span class="block truncate text-sm font-semibold">{a.name}</span>
+					{#if detail}<span class="block truncate text-xs text-muted">{detail}</span>{/if}
+				</span>
+			</button>
 		{/each}
 	</div>
 {/snippet}
@@ -61,21 +79,21 @@
 {#if pinned.length}
 	<section class="grid gap-3">
 		<h2 class="text-lg font-semibold">On the picture frame</h2>
-		{@render grid(pinned)}
+		{@render grid(pinned, true)}
 	</section>
 {/if}
 
 <section class="grid gap-3">
 	{#if pinned.length}<h2 class="text-lg font-semibold">Albums</h2>{/if}
 	{#if others.length}
-		{@render grid(others)}
-	{:else if !pinned.length}
+		{@render grid(others, false)}
+	{:else if !albums.length}
 		<p class="py-16 text-center text-muted">No albums yet. Create one in Immich.</p>
 	{/if}
 </section>
 
 {#if !pinned.length && albums.length}
 	<p class="text-center text-sm text-muted">
-		Open an album and pin it to show it as a picture frame on the home screen.
+		Pin an album, or a photo opened full screen, to show it as a picture frame on the home screen.
 	</p>
 {/if}

@@ -1,4 +1,4 @@
-<!-- An album: its photos, and pinning it to the picture frame. -->
+<!-- An album, or all photos: its photos, and pinning it to the picture frame. -->
 <script lang="ts">
 	import { Pin, PinOff, Users } from '@lucide/svelte';
 	import { getAlbumPhotos, getPhotoAlbum, pinAlbum, unpinAlbum } from '../immich.remote';
@@ -6,7 +6,7 @@
 	import { notifier } from '#lib/notifications.svelte.js';
 	import { liveFrame } from '../frame.svelte';
 	import type { ConnectionInfo } from '../../types';
-	import { formatRange } from '../types';
+	import { ALL_PHOTOS, count, formatRange } from '../types';
 	import PhotoGrid from './PhotoGrid.svelte';
 
 	let { connection, id }: { connection: ConnectionInfo; id: string } = $props();
@@ -15,6 +15,7 @@
 	const album = $derived(await getPhotoAlbum({ connection: connection.id, album: id }));
 	const pins = liveFrame(() => connection.id);
 	const pinned = $derived(pins.current?.pins.some((p) => p.album === id) ?? false);
+	const is = $derived(id === ALL_PHOTOS ? 'are' : 'is');
 	let busy = $state(false);
 
 	const load = $derived((page: number) =>
@@ -27,12 +28,14 @@
 			const input = { connection: connection.id, album: id };
 			if (pinned) {
 				await unpinAlbum(input);
-				notify.success(`${album.name} is off the picture frame`, undefined, { key: `pin:${id}` });
+				notify.success(`${album.name} ${is} off the picture frame`, undefined, {
+					key: `pin:${id}`
+				});
 			} else {
 				await pinAlbum(input);
 				notify.success(
-					`${album.name} is on the picture frame`,
-					'New photos in it will show up as notifications.',
+					`${album.name} ${is} on the picture frame`,
+					'New ones will show up as notifications.',
 					{ key: `pin:${id}` }
 				);
 			}
@@ -48,7 +51,9 @@
 	<div class="grid min-w-0 flex-1 basis-64 gap-1">
 		<h2 class="text-3xl font-bold tracking-tight">{album.name}</h2>
 		<p class="flex flex-wrap items-center gap-x-2 text-muted">
-			<span>{album.assetCount} items</span>
+			{#if album.assetCount !== undefined}
+				<span>{count(album.assetCount, 'item', 'items')}</span>
+			{/if}
 			{#if album.startDate}<span>· {formatRange(album.startDate, album.endDate)}</span>{/if}
 			{#if album.shared}
 				<span class="flex items-center gap-1">· <Users class="size-4" />Shared</span>
@@ -63,4 +68,9 @@
 	</div>
 </section>
 
-<PhotoGrid connection={connection.id} {load} album={album.name} empty="This album is empty." />
+<PhotoGrid
+	connection={connection.id}
+	{load}
+	album={album.name}
+	empty={id === ALL_PHOTOS ? 'No photos yet.' : 'This album is empty.'}
+/>

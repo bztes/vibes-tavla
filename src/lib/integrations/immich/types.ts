@@ -2,7 +2,8 @@ export interface PhotoAlbum {
 	id: string;
 	name: string;
 	description?: string;
-	assetCount: number;
+	/** unknown for all photos */
+	assetCount?: number;
 	/** asset shown as the album's cover */
 	thumbnail?: string;
 	/** ISO dates of the oldest and newest photo */
@@ -11,6 +12,11 @@ export interface PhotoAlbum {
 	shared: boolean;
 	owner?: string;
 }
+
+/** Stands for an album's id: all photos, in an album or not, shown and pinned like one. */
+export const ALL_PHOTOS = 'all-photos';
+/** Stands for an album's id: the photos pinned on their own. */
+export const PINNED = 'pinned';
 
 export interface Photo {
 	id: string;
@@ -21,6 +27,8 @@ export interface Photo {
 	/** "h:mm:ss.sss" for videos */
 	duration?: string;
 	favorite?: boolean;
+	/** ms; when it was uploaded, if the server says so */
+	uploadedAt?: number;
 }
 
 export interface PhotoPage {
@@ -38,15 +46,34 @@ export interface FramePhoto {
 	seenAt: number;
 	/** added after the album was pinned */
 	added: boolean;
+	/** ms; when it was uploaded, if the server says so */
+	uploadedAt?: number;
 }
 
-/** The pinned albums and their photos, from `getFrame`. */
+/** How many photos of the pinned albums are in a round of the frame, unless set otherwise. */
+export const ROUND = { newest: 100, older: 20 };
+export const MAX_IN_ROUND = 1000;
+
+/** The numbers that are set, the usual ones for the rest. */
+export const roundOf = (set?: Partial<typeof ROUND>): typeof ROUND => ({
+	newest: set?.newest ?? ROUND.newest,
+	older: set?.older ?? ROUND.older
+});
+
+/** The pinned albums and photos, from `getFrame`. */
 export interface Frame {
+	/** how many photos of the albums are in each round: the newest, and others picked at random */
+	round: typeof ROUND;
 	pins: Pin[];
+	/** those of the pinned albums, each once */
 	photos: FramePhoto[];
+	/** the photos pinned on their own, the last pinned first */
+	single: Photo[];
 	/** ms; when the new photos were last looked at, on any tablet */
 	seenAt: number;
 }
+
+export const hasPhotos = (frame: Frame) => frame.photos.length > 0 || frame.single.length > 0;
 
 /** New photos added after they were last looked at, newest first: the home tile and the ambient screen count them. */
 export const unseenPhotos = (frame: Frame) =>
@@ -65,7 +92,7 @@ export const photoUrl = (
 	kind: 'thumb' | 'preview' | 'video' = 'thumb'
 ) => `/media/${encodeURIComponent(connection)}/${kind}/${encodeURIComponent(asset)}`;
 
-/** Photos added this recently count as new: the frame shows them first. */
+/** Photos added this recently count as new. */
 export const FRESH_MS = 7 * 24 * 3600_000;
 
 export const isFresh = (p: FramePhoto, now = Date.now()) => p.added && now - p.seenAt < FRESH_MS;

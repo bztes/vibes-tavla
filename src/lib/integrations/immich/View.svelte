@@ -1,4 +1,4 @@
-<!-- An Immich server: albums, an album's photos, smart search, and the picture frame. -->
+<!-- An Immich server: albums, the photos of one or all, smart search, and the picture frame. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { searchPhotos } from './immich.remote';
@@ -9,6 +9,8 @@
 	import Albums from './components/Albums.svelte';
 	import AlbumPage from './components/AlbumPage.svelte';
 	import PhotoGrid from './components/PhotoGrid.svelte';
+	import PinnedPhotos from './components/PinnedPhotos.svelte';
+	import { PINNED } from './types';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
 
@@ -59,7 +61,11 @@
 				<PhotoGrid connection={connection.id} load={search} empty="Nothing found." />
 			{:else if opened}
 				{#key opened.id}
-					<AlbumPage {connection} id={opened.id} />
+					{#if opened.id === PINNED}
+						<PinnedPhotos {connection} />
+					{:else}
+						<AlbumPage {connection} id={opened.id} />
+					{/if}
 				{/key}
 			{/if}
 			<!-- stays mounted under an opened album, so back keeps the list -->

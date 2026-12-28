@@ -14,7 +14,8 @@ const id = 'immich';
 integrationService.register({
 	id,
 	label: 'Photos (Immich)',
-	description: 'Albums and photos of an Immich server, and a picture frame of pinned albums.',
+	description:
+		'Albums and photos of an Immich server, and a picture frame of pinned albums and photos.',
 	icon: 'image'
 });
 settingsService.register(id, Settings);

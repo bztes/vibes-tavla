@@ -1,6 +1,6 @@
 <!--
-	Home screen: the pinned albums as a small slideshow, and how many new photos were not looked at
-	yet. Just the tile while no album is pinned.
+	Home screen: the pinned albums and photos as a small slideshow, and how many new photos were not looked at
+	yet. Just the tile while nothing is pinned.
 -->
 <script lang="ts">
 	import { liveFrame } from './frame.svelte';
@@ -8,7 +8,7 @@
 	import HomeTile from '#lib/services/tile/HomeTile.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Slideshow from '#lib/components/dash/Slideshow.svelte';
-	import { unseenPhotos } from './types';
+	import { count, hasPhotos, unseenPhotos } from './types';
 	import { tilePhotos } from './ambient';
 
 	let { connection }: { connection: ConnectionInfo } = $props();
@@ -16,11 +16,16 @@
 	const query = liveFrame(() => connection.id);
 	const frame = $derived(query.current);
 	const fresh = $derived(frame ? unseenPhotos(frame).length : 0);
-	const albums = $derived(frame?.pins.map((p) => p.name).join(', ') ?? '');
+	const label = $derived.by(() => {
+		const names = frame?.pins.map((p) => p.name) ?? [];
+		const single = frame?.single.length;
+		if (single) names.push(count(single, 'pinned photo', 'pinned photos'));
+		return names.join(', ');
+	});
 	const photos = $derived(tilePhotos(connection));
 </script>
 
-{#if frame?.photos.length}
+{#if frame && hasPhotos(frame)}
 	<HomeTile {connection}>
 		{#snippet background()}
 			<Slideshow {photos} seconds={15} class="absolute inset-0" />
@@ -30,10 +35,10 @@
 				<Badge tone="solid">{fresh} new</Badge>
 			{/if}
 		{/snippet}
-		<span class="truncate text-sm text-white/85">{albums}</span>
+		<span class="truncate text-sm text-white/85">{label}</span>
 	</HomeTile>
 {:else}
 	<HomeTile {connection}>
-		<span class="text-sm text-muted">No album pinned</span>
+		<span class="text-sm text-muted">Nothing pinned</span>
 	</HomeTile>
 {/if}
