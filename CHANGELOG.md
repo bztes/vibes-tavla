@@ -1,5 +1,27 @@
 # @bztes/vibes-tavla
 
+## 0.10.0
+
+### Minor Changes
+
+- [`3e6131c`](https://github.com/bztes/vibes-tavla/commit/3e6131c1c189c5b9873b8b7a3f7fddcf7dc0deaf) Thanks [@bztes](https://github.com/bztes)! - Immich: the picture frame shuffles the newest photos with some older ones; how many can be set.
+
+- [`3e6131c`](https://github.com/bztes/vibes-tavla/commit/3e6131c1c189c5b9873b8b7a3f7fddcf7dc0deaf) Thanks [@bztes](https://github.com/bztes)! - Immich: all photos can be browsed, and they and single photos can be pinned.
+
+- [`a8c5a53`](https://github.com/bztes/vibes-tavla/commit/a8c5a53109b806424be71197f80d7d072808d22d) Thanks [@bztes](https://github.com/bztes)! - Vibes Materia: connect with an API token instead of an account and password.
+
+### Patch Changes
+
+- [`d3f0833`](https://github.com/bztes/vibes-tavla/commit/d3f08330b76ab08d52c323e3d143af1f2167b139) Thanks [@bztes](https://github.com/bztes)! - The server now stops cleanly when the container is stopped.
+
+- [`9113127`](https://github.com/bztes/vibes-tavla/commit/911312701ff75071cc64b02943bd6208f773a4c6) Thanks [@bztes](https://github.com/bztes)! - Renamed the two-factor credential index to match the other vibes apps.
+
+- [`dfe74ab`](https://github.com/bztes/vibes-tavla/commit/dfe74ab2a3b6d662b4b02c058e833afce371767d) Thanks [@bztes](https://github.com/bztes)! - Run on Node.js 26 and update dependencies.
+
+- [`167ee9e`](https://github.com/bztes/vibes-tavla/commit/167ee9ef2f790cfa94dfe92e9264422ab4e74919) Thanks [@bztes](https://github.com/bztes)! - Radio: slow station logos no longer block the lists, and failed ones are retried.
+
+- [`005e0ba`](https://github.com/bztes/vibes-tavla/commit/005e0ba745a955bdaaa2dfd707ea56d0abe9a9cc) Thanks [@bztes](https://github.com/bztes)! - Changed connection settings now show on all tablets right away, for every integration.
+
 ## 0.9.2
 
 ### Patch Changes
