@@ -6,31 +6,8 @@ import { getSettings } from '#lib/services/settings/settings.server.js';
 
 export interface MateriaConfig {
 	url: string;
-	/** hub account; empty: `secret` is the device API token */
-	user?: string;
+	/** API token of a hub account, or the device's own */
 	secret: string;
-}
-
-/** Session tokens of hub accounts by sessionKey (they live in the hub's RAM, so they can vanish). */
-const sessions = new Map<string, string>();
-
-const sessionKey = (c: MateriaConfig) => `${baseUrl(c.url)}\n${c.user}\n${c.secret}`;
-
-async function login(c: MateriaConfig) {
-	const res = await fetchService(`${baseUrl(c.url)}/api/v1/auth/login`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ user: c.user, password: c.secret })
-	});
-	if (res.status === 401) throw new ServiceError('The hub refused the account or password', 401);
-	if (!res.ok) throw new ServiceError(`Hub login failed (${res.status})`);
-	const body = (await res.json()) as { token: string; mustChange?: boolean };
-	if (body.mustChange)
-		throw new ServiceError(
-			'This hub account still has its generated password. Log in on the hub once and set a new one.',
-			403
-		);
-	return body.token;
 }
 
 async function errorText(res: Response) {
@@ -41,33 +18,18 @@ async function errorText(res: Response) {
 export class Materia {
 	constructor(private readonly config: MateriaConfig) {}
 
-	private async token(fresh = false) {
-		const c = this.config;
-		if (!c.user) return c.secret;
-		const key = sessionKey(c);
-		const cached = sessions.get(key);
-		if (!fresh && cached) return cached;
-		const token = await login(c);
-		sessions.set(key, token);
-		return token;
-	}
-
 	async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-		const send = async (token: string) =>
-			fetchService(`${baseUrl(this.config.url)}${path}`, {
-				method,
-				headers: {
-					authorization: `Bearer ${token}`,
-					...(body === undefined ? {} : { 'content-type': 'application/json' })
-				},
-				body: body === undefined ? undefined : JSON.stringify(body)
-			});
-		let res = await send(await this.token());
-		// the hub restarted or the session ran out: log in again once
-		if (res.status === 401 && this.config.user) res = await send(await this.token(true));
+		const res = await fetchService(`${baseUrl(this.config.url)}${path}`, {
+			method,
+			headers: {
+				authorization: `Bearer ${this.config.secret}`,
+				...(body === undefined ? {} : { 'content-type': 'application/json' })
+			},
+			body: body === undefined ? undefined : JSON.stringify(body)
+		});
 		if (res.status === 401)
 			throw new ServiceError(
-				this.config.user ? 'The hub refused the session' : 'The hub refused the API token',
+				'The hub refused the API token. Create a new one on the hub and enter it in the settings.',
 				401
 			);
 		if (!res.ok) throw new ServiceError(await errorText(res), res.status >= 500 ? 502 : res.status);

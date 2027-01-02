@@ -23,7 +23,6 @@
 		name: stored?.name ?? 'Vibes Materia',
 		icon: stored?.icon ?? 'house',
 		url: stored?.url ?? '',
-		user: stored?.user ?? '',
 		/** empty keeps the stored one */
 		secret: ''
 	});
@@ -68,17 +67,10 @@
 			bind:value={s.url}
 		/>
 	</Field>
-	<Field
-		label="Hub account (optional)"
-		for="int-user"
-		hint="Recommended: an account created under Accounts on the hub, with grants for the devices the tablets may show. Leave empty to use the device API token instead."
-	>
-		<Input id="int-user" autocomplete="off" placeholder="dashboard" bind:value={s.user} />
-	</Field>
 	<SecretField
 		id="int-secret"
-		label="Password or device API token"
-		hint="The password of the account above, or – without an account – the device API token from Vibes Materia studio (full admin access)."
+		label="API token"
+		hint="Create one on the hub, in an account under API tokens. The tablets may show and control what that account may. Best use an account of its own."
 		saved={!!stored?.secretSet}
 		bind:value={s.secret}
 	/>

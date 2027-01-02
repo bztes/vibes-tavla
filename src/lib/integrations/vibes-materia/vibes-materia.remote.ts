@@ -68,29 +68,28 @@ export const activateScene = command(
 
 // ---- settings ----
 
-/** The settings for the form; the password or device API token stays here. */
+/** The settings for the form; the API token stays here. */
 export const getMateriaSettings = query(v.string(), async (id) => {
 	const { name, icon, config } = await ownSettings<MateriaConfig>(id, 'vibes-materia');
-	return { name, icon, url: config.url, user: config.user ?? '', secretSet: !!config.secret };
+	return { name, icon, url: config.url, secretSet: !!config.secret };
 });
 
 const Settings = v.object({
 	...SettingsBase,
 	url: address('hub address'),
-	user: text(200),
 	/** empty keeps the stored one */
 	secret: text(500)
 });
 
-async function configOf({ id, url, user, secret }: v.InferOutput<typeof Settings>) {
+async function configOf({ id, url, secret }: v.InferOutput<typeof Settings>) {
 	secret = await keepSecret<MateriaConfig>(
 		id,
 		'vibes-materia',
 		'secret',
 		secret,
-		'Enter the password or device API token'
+		'Enter the API token'
 	);
-	return { url, user, secret } satisfies MateriaConfig;
+	return { url, secret } satisfies MateriaConfig;
 }
 
 /** Tries the settings without saving them. */
